@@ -105,15 +105,15 @@ func (cp *connPackage) checkRunningJobsStatus() {
 				generatedJobName := jobNameGenerator(cp.mj.Name, group.Name, job.Name)
 				if childJob.Name == generatedJobName {
 					if childJob.Status.Succeeded > 0 && job.Status != ExecutionStatusSucceeded {
-						cp.r.Recorder.Eventf(cp.mj, corev1.EventTypeNormal, "Completed", "Job %s completed [prev: %s]", childJob.Name, job.Status)
+						cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Completed", eventAction, "Job %s completed [prev: %s]", childJob.Name, job.Status)
 						job.Status = ExecutionStatusSucceeded
 						RecordJobSucceeded(cp.mj.Namespace, cp.mj.Name, group.Name)
 					} else if childJob.Status.Failed > 0 && job.Status != ExecutionStatusFailed {
-						cp.r.Recorder.Eventf(cp.mj, corev1.EventTypeWarning, "Failed", "Job %s failed [prev: %s]", childJob.Name, job.Status)
+						cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failed", eventAction, "Job %s failed [prev: %s]", childJob.Name, job.Status)
 						job.Status = ExecutionStatusFailed
 						RecordJobFailed(cp.mj.Namespace, cp.mj.Name, group.Name)
 					} else if childJob.Status.Active > 0 && job.Status != ExecutionStatusRunning {
-						cp.r.Recorder.Eventf(cp.mj, corev1.EventTypeNormal, "Running", "Job %s running [prev: %s]", childJob.Name, job.Status)
+						cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Running", eventAction, "Job %s running [prev: %s]", childJob.Name, job.Status)
 						job.Status = ExecutionStatusRunning
 					}
 					cp.updateDependentJobs(generatedJobName, job.Status)
@@ -207,13 +207,13 @@ func (cp *connPackage) runPendingJobs() {
 									group.Status = ExecutionStatusFailed
 									cp.updateDependentJobs(job.Name, ExecutionStatusFailed)
 									cp.updateDependentGroups(group.Name, ExecutionStatusFailed)
-									cp.r.Recorder.Eventf(cp.mj, corev1.EventTypeWarning, "Failed", "Job %s from group %s failed", job.Name, group.Name)
+									cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failed", eventAction, "Job %s from group %s failed", job.Name, group.Name)
 								}
 								return
 							}
 							job.Status = ExecutionStatusRunning
 							cp.updateDependentJobs(job.Name, ExecutionStatusRunning)
-							cp.r.Recorder.Eventf(cp.mj, corev1.EventTypeNormal, "Running", "Job %s from group %s running", job.Name, group.Name)
+							cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Running", eventAction, "Job %s from group %s running", job.Name, group.Name)
 						}
 					}
 				}
@@ -303,7 +303,7 @@ func (cp *connPackage) executeJob(j *jobsmanagerv1beta1.ManagedJobDefinition, g 
 		return err
 	}
 
-	cp.r.Recorder.Eventf(cp.mj, corev1.EventTypeNormal, "Created", "Created job %s", k8sJob.Name)
+	cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Created", eventAction, "Created job %s", k8sJob.Name)
 	RecordJobCreated(cp.mj.Namespace, cp.mj.Name, g.Name)
 	return nil
 }
@@ -323,12 +323,12 @@ func (cp *connPackage) checkOverallStatus() {
 	switch {
 	case failedGroup != "":
 		if cp.mj.Status != ExecutionStatusFailed {
-			cp.r.Recorder.Eventf(cp.mj, corev1.EventTypeWarning, "Failure", "Run failed in group %s", failedGroup)
+			cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failure", eventAction, "Run failed in group %s", failedGroup)
 		}
 		cp.mj.Status = ExecutionStatusFailed
 	case groupsCompleted == len(cp.mj.Spec.Groups):
 		if cp.mj.Status != ExecutionStatusSucceeded {
-			cp.r.Recorder.Eventf(cp.mj, corev1.EventTypeNormal, "Success", "Run completed successfully")
+			cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Success", eventAction, "Run completed successfully")
 		}
 		cp.mj.Status = ExecutionStatusSucceeded
 	default:

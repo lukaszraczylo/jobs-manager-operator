@@ -24,11 +24,11 @@ import (
 	kbatch "k8s.io/api/batch/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/recorder"
 
 	jobsmanagerv1beta1 "raczylo.com/jobs-manager-operator/api/v1beta1"
 )
@@ -36,13 +36,18 @@ import (
 const (
 	// RequeueDelay is the time to wait before requeuing when jobs are running
 	RequeueDelay = 30 * time.Second
+
+	// eventAction is the events.k8s.io action recorded for controller events.
+	// The controller reports state transitions, so the reason already names
+	// what happened and the action stays generic.
+	eventAction = "Reconcile"
 )
 
 // ManagedJobReconciler reconciles a ManagedJob object
 type ManagedJobReconciler struct {
 	client.Client
 	Scheme   *runtime.Scheme
-	Recorder record.EventRecorder
+	Recorder recorder.EventRecorder
 }
 
 //+kubebuilder:rbac:groups=jobsmanager.raczylo.com,resources=managedjobs,verbs=get;list;watch;create;update;patch;delete

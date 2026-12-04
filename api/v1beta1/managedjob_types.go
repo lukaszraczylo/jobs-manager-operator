@@ -182,7 +182,3 @@ type ManagedJobList struct {
 	metav1.ListMeta `json:"metadata,omitempty"`
 	Items           []ManagedJob `json:"items"`
 }
-
-func init() {
-	SchemeBuilder.Register(&ManagedJob{}, &ManagedJobList{})
-}
