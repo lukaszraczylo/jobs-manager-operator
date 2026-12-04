@@ -121,7 +121,7 @@ func main() {
 	if err = (&controllers.ManagedJobReconciler{
 		Client:   mgr.GetClient(),
 		Scheme:   mgr.GetScheme(),
-		Recorder: mgr.GetEventRecorderFor("managedjob-controller"),
+		Recorder: mgr.GetEventRecorder("managedjob-controller"),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ManagedJob")
 		os.Exit(1)

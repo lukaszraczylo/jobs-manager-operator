@@ -13,8 +13,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/client-go/tools/record"
+	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/recorder"
 
 	jobsmanagerv1beta1 "raczylo.com/jobs-manager-operator/api/v1beta1"
 )
@@ -500,6 +501,6 @@ func NewTestK8sJob(name, namespace, workflowName, groupName string, status kbatc
 }
 
 // NewFakeRecorder creates a fake event recorder for testing
-func NewFakeRecorder() record.EventRecorder {
-	return record.NewFakeRecorder(100)
+func NewFakeRecorder() recorder.EventRecorder {
+	return events.NewFakeRecorder(100)
 }
