@@ -6,8 +6,8 @@ require (
 	github.com/fatih/color v1.19.0
 	github.com/go-logr/logr v1.4.4
 	github.com/lukaszraczylo/pandati v0.0.29
-	github.com/onsi/ginkgo/v2 v2.38.0
-	github.com/onsi/gomega v1.46.0
+	github.com/onsi/ginkgo/v2 v2.39.1
+	github.com/onsi/gomega v1.47.1
 	github.com/prometheus/client_golang v1.25.0
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
