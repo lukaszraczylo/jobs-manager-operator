@@ -394,6 +394,12 @@ controllerManager:
       LOG_LEVEL: "debug"
 ```
 
+## Telemetry
+
+On startup the manager sends one anonymous adoption ping: project name, version and timestamp. It has a 2-second timeout and cannot block startup.
+
+To opt out, set `DO_NOT_TRACK=1`, `OSS_TELEMETRY_DISABLED=1` or `JOBS_MANAGER_OPERATOR_DISABLE_TELEMETRY=1` in the manager container environment. See [oss-telemetry](https://github.com/lukaszraczylo/oss-telemetry#disabling-telemetry) for the wire format and source.
+
 ## License
 
 Copyright 2023-2025.

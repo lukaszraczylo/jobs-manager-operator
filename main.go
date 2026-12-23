@@ -33,10 +33,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
+	telemetry "github.com/lukaszraczylo/oss-telemetry"
 	jobsmanagerv1beta1 "raczylo.com/jobs-manager-operator/api/v1beta1"
 	"raczylo.com/jobs-manager-operator/controllers"
 	//+kubebuilder:scaffold:imports
 )
+
+// Version is the release version, set at build time via ldflags.
+var Version = "dev"
 
 var (
 	scheme   = runtime.NewScheme()
@@ -136,6 +140,8 @@ func main() {
 		setupLog.Error(err, "unable to set up ready check")
 		os.Exit(1)
 	}
+
+	telemetry.Send("jobs-manager-operator", Version)
 
 	setupLog.Info("starting manager")
 	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {

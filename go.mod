@@ -5,6 +5,7 @@ go 1.27.0
 require (
 	github.com/fatih/color v1.19.0
 	github.com/go-logr/logr v1.4.4
+	github.com/lukaszraczylo/oss-telemetry v0.2.5
 	github.com/lukaszraczylo/pandati v0.0.29
 	github.com/onsi/ginkgo/v2 v2.39.1
 	github.com/onsi/gomega v1.47.1
