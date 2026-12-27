@@ -14,24 +14,6 @@ import (
 	jobsmanagerv1beta1 "raczylo.com/jobs-manager-operator/api/v1beta1"
 )
 
-func TestSameJobNameUpdatesEveryDefinition(t *testing.T) {
-	c := NewMockClient()
-	mj := NewTestManagedJob("wf", "default", []*jobsmanagerv1beta1.ManagedJobGroup{
-		NewTestGroup("a-b", []*jobsmanagerv1beta1.ManagedJobDefinition{NewTestJobDef("c", "busybox")}),
-		NewTestGroup("a", []*jobsmanagerv1beta1.ManagedJobDefinition{NewTestJobDef("b-c", "busybox")}),
-	})
-	mj.Spec.Groups[1].Parallel = true
-	controllerutil.AddFinalizer(mj, FinalizerName)
-	c.AddManagedJob(mj)
-	c.AddJob(NewTestK8sJob("wf-a-b-c", "default", "wf", "a", kbatch.JobStatus{Succeeded: 1}))
-
-	for range 3 {
-		reconcileMock(t, c, mj)
-	}
-
-	assert.Equal(t, ExecutionStatusSucceeded, stored(t, c, "wf").Status.Phase)
-}
-
 func TestFailedJobFailsTheWorkflow(t *testing.T) {
 	c := NewMockClient()
 	mj := NewTestManagedJob("wf", "default", []*jobsmanagerv1beta1.ManagedJobGroup{

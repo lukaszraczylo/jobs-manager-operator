@@ -17,6 +17,21 @@ func jobNameGenerator(name ...string) string {
 	return strings.ToLower(strings.Join(name, "-"))
 }
 
+// duplicateJobName returns a Job name that two definitions generate, or "".
+func (cp *connPackage) duplicateJobName() string {
+	seen := map[string]bool{}
+	for _, group := range cp.mj.Spec.Groups {
+		for _, job := range group.Jobs {
+			name := jobNameGenerator(cp.mj.Name, group.Name, job.Name)
+			if seen[name] {
+				return name
+			}
+			seen[name] = true
+		}
+	}
+	return ""
+}
+
 type connPackage struct {
 	ctx context.Context
 	r   *ManagedJobReconciler

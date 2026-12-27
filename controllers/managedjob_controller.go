@@ -127,6 +127,17 @@ func (r *ManagedJobReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, nil
 	}
 
+	// A finished workflow keeps its result, also if an older release accepted it.
+	if name := cp.duplicateJobName(); name != "" && cp.mj.Status.Phase != ExecutionStatusSucceeded {
+		if cp.mj.Status.Phase != ExecutionStatusFailed {
+			r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "DuplicateJobName", eventAction, "More than one job generates the name %s", name)
+		}
+		if err := cp.writeStatus(ExecutionStatusFailed); err != nil {
+			return ctrl.Result{}, fmt.Errorf("update status: %w", err)
+		}
+		return ctrl.Result{}, nil
+	}
+
 	originalMainJobDefinition := cp.mj.DeepCopy()
 	cp.generateDependencyTree()
 	cp.buildDependencyMaps() // Build lookup maps for O(1) dependency updates

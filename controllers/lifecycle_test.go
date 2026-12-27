@@ -10,7 +10,53 @@ import (
 	kbatch "k8s.io/api/batch/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+
+	jobsmanagerv1beta1 "raczylo.com/jobs-manager-operator/api/v1beta1"
 )
+
+func TestDuplicateJobNamesFailTheWorkflow(t *testing.T) {
+	tests := []struct {
+		name          string
+		first, second [2]string // group, job
+		phase         string
+		want          string
+	}{
+		{name: "good: distinct names run", first: [2]string{"a", "c"}, second: [2]string{"b", "c"}, phase: ExecutionStatusPending, want: ExecutionStatusRunning},
+		{name: "bad: names join to the same Job name", first: [2]string{"a-b", "c"}, second: [2]string{"a", "b-c"}, phase: ExecutionStatusPending, want: ExecutionStatusFailed},
+		{name: "bad: names differ only in case", first: [2]string{"a", "c"}, second: [2]string{"A", "c"}, phase: ExecutionStatusPending, want: ExecutionStatusFailed},
+		{name: "edge: a finished workflow keeps its result", first: [2]string{"a-b", "c"}, second: [2]string{"a", "b-c"}, phase: ExecutionStatusSucceeded, want: ExecutionStatusSucceeded},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := NewMockClient()
+			var groups []*jobsmanagerv1beta1.ManagedJobGroup
+			for _, pair := range [][2]string{tt.first, tt.second} {
+				group := NewTestGroup(pair[0], []*jobsmanagerv1beta1.ManagedJobDefinition{NewTestJobDef(pair[1], "busybox")})
+				group.Parallel = true
+				if tt.phase == ExecutionStatusSucceeded {
+					group.Status = ExecutionStatusSucceeded
+					group.Jobs[0].Status = ExecutionStatusSucceeded
+				}
+				groups = append(groups, group)
+			}
+			mj := NewTestManagedJob("wf", "default", groups)
+			mj.Status.Phase = tt.phase
+			controllerutil.AddFinalizer(mj, FinalizerName)
+			c.AddManagedJob(mj)
+
+			for range 3 {
+				reconcileMock(t, c, mj)
+			}
+
+			assert.Equal(t, tt.want, stored(t, c, "wf").Status.Phase)
+			if tt.want == ExecutionStatusFailed {
+				assert.Zero(t, c.CreateCalls)
+			}
+		})
+	}
+}
 
 func TestMissingRunningJob(t *testing.T) {
 	tests := []struct {
