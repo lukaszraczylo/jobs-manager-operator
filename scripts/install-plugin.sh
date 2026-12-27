@@ -112,6 +112,43 @@ You have a few options:
     echo "$version"
 }
 
+sha256_of() {
+    if command -v sha256sum &> /dev/null; then
+        sha256sum "$1" | cut -d' ' -f1
+    elif command -v shasum &> /dev/null; then
+        shasum -a 256 "$1" | cut -d' ' -f1
+    else
+        error "Need sha256sum or shasum to verify the download"
+    fi
+}
+
+# Check the archive against the signed checksum list of the release
+verify_download() {
+    local version="$1" dir="$2" file="$3" name="$4"
+    local base="https://github.com/${GITHUB_REPO}/releases/download/${version}"
+    local expected
+
+    curl -fsSL -o "$dir/checksums.txt" "$base/checksums.txt" || error "Failed to download checksums.txt"
+
+    if command -v cosign &> /dev/null; then
+        curl -fsSL -o "$dir/checksums.txt.sigstore.json" "$base/checksums.txt.sigstore.json" ||
+            error "Failed to download the signature of checksums.txt"
+        cosign verify-blob \
+            --bundle "$dir/checksums.txt.sigstore.json" \
+            --certificate-identity-regexp '^https://github\.com/lukaszraczylo/shared-actions/\.github/workflows/go-release\.yaml@' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-github-workflow-repository "$GITHUB_REPO" \
+            "$dir/checksums.txt" || error "Signature verification failed"
+    else
+        warn "cosign not found: checking the checksum only, not the signature"
+    fi
+
+    expected=$(awk -v name="$name" '$2 == name { print $1 }' "$dir/checksums.txt")
+    [[ -n "$expected" ]] || error "checksums.txt does not list $name"
+    [[ "$(sha256_of "$dir/$file")" == "$expected" ]] || error "Checksum mismatch for $name"
+    success "Verified $name"
+}
+
 # Download and install the plugin
 download_and_install() {
     local version="$1"
@@ -119,7 +156,7 @@ download_and_install() {
     local tmp_dir
 
     tmp_dir=$(mktemp -d)
-    trap "rm -rf $tmp_dir" EXIT
+    trap "rm -rf '$tmp_dir'" EXIT
 
     # Construct download URL
     local archive_ext="tar.gz"
@@ -133,9 +170,11 @@ download_and_install() {
 
     info "Downloading ${archive_name}..."
 
-    if ! curl -sSL -o "$tmp_dir/release.${archive_ext}" "$download_url"; then
+    if ! curl -fsSL -o "$tmp_dir/release.${archive_ext}" "$download_url"; then
         error "Failed to download release from: $download_url"
     fi
+
+    verify_download "$version" "$tmp_dir" "release.${archive_ext}" "$archive_name"
 
     info "Extracting archive..."
     if [[ "$archive_ext" == "zip" ]]; then
