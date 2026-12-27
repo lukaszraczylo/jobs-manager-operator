@@ -358,7 +358,7 @@ The operator also applies these limits:
 
 - It manages only the Jobs that it owns. If another object holds a generated Job name, the workflow fails.
 - A Job name is `<workflow>-<group>-<job>` in lower case. If two jobs generate the same name, the workflow fails before it starts a Job.
-- If a running Job is deleted, the workflow fails. The operator does not create the Job again, because the work could run twice.
+- If a running Job is deleted, or its group or job is renamed, the workflow fails. The operator does not create the Job again, because the work could run twice.
 - It fails a workflow whose dependency and parameter expansion is larger than 1.5 MiB, the Kubernetes object limit.
 
 #### Operator memory

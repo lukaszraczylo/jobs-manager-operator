@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	kbatch "k8s.io/api/batch/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
@@ -144,4 +146,25 @@ func TestDuplicateAddedAfterStart(t *testing.T) {
 			assert.Zero(t, c.CreateCalls)
 		})
 	}
+}
+
+func TestLostJobsNeedOneRead(t *testing.T) {
+	jobs := make([]*jobsmanagerv1beta1.ManagedJobDefinition, 50)
+	for i := range jobs {
+		jobs[i] = NewTestJobDef(fmt.Sprintf("j%d", i), "busybox")
+		jobs[i].Parallel = true
+		jobs[i].Status = ExecutionStatusRunning
+	}
+	c, api := NewMockClient(), NewMockClient()
+	mj := NewTestManagedJob("wf", "default", []*jobsmanagerv1beta1.ManagedJobGroup{NewTestGroup("g1", jobs)})
+	mj.Spec.Groups[0].Status = ExecutionStatusRunning
+	controllerutil.AddFinalizer(mj, FinalizerName)
+	c.AddManagedJob(mj)
+	r := &ManagedJobReconciler{Client: c, APIReader: api, Recorder: events.NewFakeRecorder(200)}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "default", Name: "wf"}})
+
+	require.NoError(t, err)
+	assert.Equal(t, ExecutionStatusFailed, stored(t, c, "wf").Status.Phase)
+	assert.Equal(t, 1, api.GetCalls+api.ListCalls)
 }
