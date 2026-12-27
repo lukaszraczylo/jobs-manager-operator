@@ -237,3 +237,21 @@ func TestExpansionBoundWithEmptyJobParameters(t *testing.T) {
 		})
 	}
 }
+
+// Overridden maps must cost nothing: the expansion bound cannot count them.
+func TestOverriddenParameterMapsAreNotCopied(t *testing.T) {
+	parent := jobsmanagerv1beta1.ManagedJobParameters{Labels: map[string]string{}, Annotations: map[string]string{}}
+	for i := range 10_000 {
+		parent.Labels[fmt.Sprint(i)] = ""
+		parent.Annotations[fmt.Sprint(i)] = ""
+	}
+	child := jobsmanagerv1beta1.ManagedJobParameters{Labels: map[string]string{"l": "1"}, Annotations: map[string]string{"a": "2"}}
+	var cp connPackage
+
+	var got jobsmanagerv1beta1.ManagedJobParameters
+	allocations := testing.AllocsPerRun(5, func() { got = cp.compileParameters(parent, parent, child) })
+
+	assert.Equal(t, child.Labels, got.Labels)
+	assert.Equal(t, child.Annotations, got.Annotations)
+	assert.Less(t, allocations, 20.0)
+}

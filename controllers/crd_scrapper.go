@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"maps"
+
 	"github.com/lukaszraczylo/pandati"
 	kbatch "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -40,22 +42,19 @@ func (cp *connPackage) compileParameters(params ...jobsmanagerv1beta1.ManagedJob
 				cparams.ImagePullPolicy = params.ImagePullPolicy
 			}
 			if params.Labels != nil {
-				cparams.Labels = make(map[string]string)
-				for k, v := range params.Labels {
-					cparams.Labels[k] = v
-				}
+				cparams.Labels = params.Labels
 			}
 			if params.Annotations != nil {
-				cparams.Annotations = make(map[string]string)
-				for k, v := range params.Annotations {
-					cparams.Annotations[k] = v
-				}
+				cparams.Annotations = params.Annotations
 			}
 			if params.Resources != nil {
 				cparams.Resources = params.Resources
 			}
 		}
 	}
+	// Copy only the winners, so that an overridden map costs nothing.
+	cparams.Labels = maps.Clone(cparams.Labels)
+	cparams.Annotations = maps.Clone(cparams.Annotations)
 	return cparams
 }
 
