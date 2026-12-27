@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -63,4 +64,20 @@ func TestManagerRoleIsSufficientAndMinimal(t *testing.T) {
 
 	require.NoError(t, admin.Delete(ctx, s.get(t, key)))
 	s.reconcile(t, key, 2)
+}
+
+// The chart carries a hand-written copy of the generated manager role.
+func TestChartManagerRoleMatchesGeneratedRole(t *testing.T) {
+	rules := func(path string) []rbacv1.PolicyRule {
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
+		_, body, found := strings.Cut(string(data), "\nrules:\n")
+		require.True(t, found, path)
+		body, _, _ = strings.Cut(body, "\n---")
+		role := rbacv1.ClusterRole{}
+		require.NoError(t, yaml.Unmarshal([]byte("rules:\n"+body), &role))
+		return role.Rules
+	}
+
+	assert.Equal(t, rules("../config/rbac/role.yaml"), rules("../charts/jobs-manager-operator/templates/manager-rbac.yaml"))
 }
