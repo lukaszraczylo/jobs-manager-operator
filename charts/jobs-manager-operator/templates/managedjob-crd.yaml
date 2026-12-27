@@ -68,6 +68,7 @@ spec:
                             pattern: ^[A-Za-z0-9._-]*$
                             type: string
                           status:
+                            default: pending
                             description: Status tracks the execution status of the
                               dependency
                             enum:
@@ -77,8 +78,6 @@ spec:
                             - failed
                             - aborted
                             type: string
-                        required:
-                        - status
                         type: object
                       type: array
                     jobs:
@@ -2611,6 +2610,7 @@ spec:
                                   pattern: ^[A-Za-z0-9._-]*$
                                   type: string
                                 status:
+                                  default: pending
                                   description: Status tracks the execution status
                                     of the dependency
                                   enum:
@@ -2620,8 +2620,6 @@ spec:
                                   - failed
                                   - aborted
                                   type: string
-                              required:
-                              - status
                               type: object
                             type: array
                           image:

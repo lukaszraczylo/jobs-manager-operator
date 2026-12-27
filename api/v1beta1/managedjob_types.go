@@ -31,8 +31,9 @@ type ManagedJobDependencies struct {
 	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9._-]*$`
 	Name string `json:"name"`
 	// Status tracks the execution status of the dependency
+	// +kubebuilder:default=pending
 	// +kubebuilder:validation:Enum=pending;running;succeeded;failed;aborted
-	Status string `json:"status"`
+	Status string `json:"status,omitempty"`
 }
 
 // ManagedJobDefinition defines a single job within a group
@@ -56,7 +57,7 @@ type ManagedJobDefinition struct {
 	// +kubebuilder:validation:Optional
 	// +kubebuilder:default=pending
 	// +kubebuilder:validation:Enum=pending;running;succeeded;failed;aborted
-	Status string `json:"status"`
+	Status string `json:"status,omitempty"`
 	// Args are the command-line arguments to pass to the container
 	// +kubebuilder:validation:Optional
 	Args []string `json:"args,omitempty"`
@@ -84,7 +85,7 @@ type ManagedJobGroup struct {
 	// +kubebuilder:validation:Optional
 	// +kubebuilder:default=pending
 	// +kubebuilder:validation:Enum=pending;running;succeeded;failed;aborted
-	Status string `json:"status"`
+	Status string `json:"status,omitempty"`
 	// Jobs is the list of jobs to execute within this group
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinItems=1

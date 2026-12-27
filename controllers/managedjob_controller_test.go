@@ -78,8 +78,9 @@ var _ = Describe("ManagedJob Controller", func() {
 
 			// Trigger reconciliation manually since we don't have the controller running
 			reconciler := &ManagedJobReconciler{
-				Client: k8sClient,
-				Scheme: k8sClient.Scheme(),
+				Client:   k8sClient,
+				Scheme:   k8sClient.Scheme(),
+				Recorder: NewFakeRecorder(),
 			}
 
 			_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: lookupKey})
@@ -153,8 +154,9 @@ var _ = Describe("ManagedJob Controller", func() {
 
 			// Trigger reconciliation
 			reconciler := &ManagedJobReconciler{
-				Client: k8sClient,
-				Scheme: k8sClient.Scheme(),
+				Client:   k8sClient,
+				Scheme:   k8sClient.Scheme(),
+				Recorder: NewFakeRecorder(),
 			}
 
 			// First reconcile adds finalizer
