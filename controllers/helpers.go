@@ -32,6 +32,17 @@ func (cp *connPackage) duplicateJobName() string {
 	return ""
 }
 
+func (cp *connPackage) allJobsSucceeded() bool {
+	for _, group := range cp.mj.Spec.Groups {
+		for _, job := range group.Jobs {
+			if job.Status != ExecutionStatusSucceeded {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 type connPackage struct {
 	ctx context.Context
 	r   *ManagedJobReconciler

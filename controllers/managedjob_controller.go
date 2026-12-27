@@ -27,6 +27,7 @@ import (
 	"github.com/lukaszraczylo/pandati"
 	kbatch "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -128,14 +129,9 @@ func (r *ManagedJobReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 
 	// A finished workflow keeps its result, also if an older release accepted it.
-	if name := cp.duplicateJobName(); name != "" && cp.mj.Status.Phase != ExecutionStatusSucceeded {
-		if cp.mj.Status.Phase != ExecutionStatusFailed {
-			r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "DuplicateJobName", eventAction, "More than one job generates the name %s", name)
-		}
-		if err := cp.writeStatus(ExecutionStatusFailed); err != nil {
-			return ctrl.Result{}, fmt.Errorf("update status: %w", err)
-		}
-		return ctrl.Result{}, nil
+	finished := cp.mj.Status.Phase == ExecutionStatusSucceeded && cp.allJobsSucceeded()
+	if name := cp.duplicateJobName(); name != "" && !finished {
+		return ctrl.Result{}, r.rejectDuplicate(cp, name)
 	}
 
 	originalMainJobDefinition := cp.mj.DeepCopy()
@@ -170,6 +166,24 @@ func (r *ManagedJobReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 
 	return ctrl.Result{}, nil
+}
+
+// rejectDuplicate fails the workflow and records the Jobs that already run, without starting one.
+func (r *ManagedJobReconciler) rejectDuplicate(cp *connPackage, name string) error {
+	before := cp.mj.DeepCopy()
+	cp.checkRunningJobsStatus()
+	if !equality.Semantic.DeepEqual(before.Spec, cp.mj.Spec) {
+		if err := cp.updateCRDStatusDirectly(); err != nil {
+			return fmt.Errorf("persist job states: %w", err)
+		}
+	}
+	if cp.mj.Status.Phase != ExecutionStatusFailed {
+		r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "DuplicateJobName", eventAction, "More than one job generates the name %s", name)
+	}
+	if err := cp.writeStatus(ExecutionStatusFailed); err != nil {
+		return fmt.Errorf("update status: %w", err)
+	}
+	return nil
 }
 
 // handleDeletion cleans up child jobs before removing the finalizer

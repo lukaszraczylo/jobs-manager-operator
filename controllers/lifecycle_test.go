@@ -110,3 +110,38 @@ func TestGoneWorkflowDropsMetricSeries(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, before, testutil.CollectAndCount(JobsCreatedTotal))
 }
+
+func TestDuplicateAddedAfterStart(t *testing.T) {
+	tests := []struct {
+		name     string
+		phase    string // phase of the workflow before the edit
+		existing string // status of the job that already ran
+		want     string // status of that job after the edit
+	}{
+		{name: "good: a running job still records its result", phase: ExecutionStatusRunning, existing: ExecutionStatusRunning, want: ExecutionStatusSucceeded},
+		{name: "bad: a new job does not take the result of a finished one", phase: ExecutionStatusSucceeded, existing: ExecutionStatusSucceeded, want: ExecutionStatusSucceeded},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := NewMockClient()
+			mj := oneJobWorkflow("wf")
+			mj.Status.Phase = tt.phase
+			mj.Spec.Groups[0].Status = tt.existing
+			mj.Spec.Groups[0].Jobs[0].Status = tt.existing
+			mj.Spec.Groups = append(mj.Spec.Groups, NewTestGroup("G1", []*jobsmanagerv1beta1.ManagedJobDefinition{NewTestJobDef("j1", "busybox")}))
+			c.AddManagedJob(mj)
+			c.AddJob(NewTestK8sJob("wf-g1-j1", "default", "wf", "g1", kbatch.JobStatus{Succeeded: 1}))
+
+			for range 3 {
+				reconcileMock(t, c, mj)
+			}
+
+			got := stored(t, c, "wf")
+			assert.Equal(t, ExecutionStatusFailed, got.Status.Phase)
+			assert.Equal(t, tt.want, got.Spec.Groups[0].Jobs[0].Status)
+			assert.Equal(t, ExecutionStatusPending, got.Spec.Groups[1].Jobs[0].Status)
+			assert.Zero(t, c.CreateCalls)
+		})
+	}
+}

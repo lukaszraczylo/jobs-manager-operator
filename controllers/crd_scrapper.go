@@ -118,6 +118,10 @@ func (cp *connPackage) checkRunningJobsStatus() {
 		}
 		for _, found := range definitions[childJob.Name] {
 			job := found.job
+			// Under a shared name, a job that never started does not own the Job.
+			if job.Status == ExecutionStatusPending && len(definitions[childJob.Name]) > 1 {
+				continue
+			}
 			if state := jobState(childJob.Status); state != "" && state != job.Status {
 				cp.recordTransition(childJob.Name, job.Status, state, found.group)
 				job.Status = state
