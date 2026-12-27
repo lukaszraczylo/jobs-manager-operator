@@ -441,7 +441,7 @@ func NewTestManagedJob(name, namespace string, groups []*jobsmanagerv1beta1.Mana
 		Spec: jobsmanagerv1beta1.ManagedJobSpec{
 			Groups: groups,
 		},
-		Status: ExecutionStatusPending,
+		Status: jobsmanagerv1beta1.ManagedJobStatus{Phase: ExecutionStatusPending},
 	}
 }
 

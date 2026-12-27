@@ -135,7 +135,7 @@ func (s *ReconcilerTestSuite) TestReconcile_Good_RunningWorkflow_RequeuesAfterDe
 		}),
 	})
 	controllerutil.AddFinalizer(mj, FinalizerName)
-	mj.Status = ExecutionStatusRunning
+	mj.Status.Phase = ExecutionStatusRunning
 	mj.Spec.Groups[0].Status = ExecutionStatusRunning
 	mj.Spec.Groups[0].Jobs[0].Status = ExecutionStatusRunning
 	s.client.AddManagedJob(mj)
@@ -685,7 +685,7 @@ func TestReconcile_KubernetesVolatility(t *testing.T) {
 			clientSetup: func(c *MockClient) {
 				c.SimulateConflictOnUpdate = true
 			},
-			expectError: false, // First update should succeed
+			expectError: true, // A rejected status write must requeue
 		},
 		{
 			name:        "forbidden_permission",

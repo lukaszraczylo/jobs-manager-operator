@@ -17,6 +17,8 @@ limitations under the License.
 package v1beta1
 
 import (
+	"encoding/json"
+
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -154,9 +156,35 @@ type ManagedJobSpec struct {
 	Params ManagedJobParameters `json:"params"`
 }
 
+// ManagedJobStatus is the observed state of a ManagedJob
+type ManagedJobStatus struct {
+	// Phase is the overall execution status of the workflow
+	// +kubebuilder:validation:Enum=pending;running;succeeded;failed;aborted
+	// +optional
+	Phase string `json:"phase,omitempty"`
+	// ObservedGeneration is the metadata.generation this status describes
+	// +optional
+	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
+	// Conditions holds the Ready and Progressing conditions
+	// +listType=map
+	// +listMapKey=type
+	// +optional
+	Conditions []metav1.Condition `json:"conditions,omitempty"`
+}
+
+// UnmarshalJSON also accepts the bare string that earlier releases stored.
+func (s *ManagedJobStatus) UnmarshalJSON(data []byte) error {
+	if len(data) > 0 && data[0] == '"' {
+		*s = ManagedJobStatus{}
+		return json.Unmarshal(data, &s.Phase)
+	}
+	type plain ManagedJobStatus
+	return json.Unmarshal(data, (*plain)(s))
+}
+
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-// +kubebuilder:printcolumn:name="Status",type=string,JSONPath=`.status`
+// +kubebuilder:printcolumn:name="Status",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // ManagedJob is the Schema for the managedjobs API.
@@ -167,11 +195,9 @@ type ManagedJob struct {
 
 	// Spec defines the desired workflow configuration
 	Spec ManagedJobSpec `json:"spec,omitempty"`
-	// Status tracks the overall execution status of the workflow
-	// +kubebuilder:validation:Optional
-	// +kubebuilder:default=pending
-	// +kubebuilder:validation:Enum=pending;running;succeeded;failed;aborted
-	Status string `json:"status"`
+	// Status is the observed state of the workflow
+	// +optional
+	Status ManagedJobStatus `json:"status,omitempty"`
 }
 
 //+kubebuilder:object:root=true

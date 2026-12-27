@@ -66,7 +66,7 @@ func (c *Client) ListManagedJobs(ctx context.Context, namespace string) (*jobsma
 
 // BuildTree builds a StatusTree from a ManagedJob
 func BuildTree(mj *jobsmanagerv1beta1.ManagedJob) *StatusTree {
-	root := NewStatusTreeWithStatus(mj.Name, mj.Status)
+	root := NewStatusTreeWithStatus(mj.Name, mj.Status.Phase)
 
 	for _, group := range mj.Spec.Groups {
 		groupNode := root.AddWithStatus(group.Name, group.Status)
@@ -109,7 +109,7 @@ func GetStatusSummary(mj *jobsmanagerv1beta1.ManagedJob) StatusSummary {
 	summary := StatusSummary{
 		Name:      mj.Name,
 		Namespace: mj.Namespace,
-		Status:    mj.Status,
+		Status:    mj.Status.Phase,
 		Groups:    len(mj.Spec.Groups),
 	}
 

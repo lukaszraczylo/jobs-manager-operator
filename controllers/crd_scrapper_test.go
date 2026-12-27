@@ -299,7 +299,7 @@ func (s *ScrapperTestSuite) TestCheckOverallStatus_AllGroupsSucceeded() {
 	cp := s.newConnPackage(mj)
 	cp.checkOverallStatus()
 
-	s.Equal(ExecutionStatusSucceeded, mj.Status)
+	s.Equal(ExecutionStatusSucceeded, mj.Status.Phase)
 }
 
 func (s *ScrapperTestSuite) TestCheckOverallStatus_GroupFailed() {
@@ -315,7 +315,7 @@ func (s *ScrapperTestSuite) TestCheckOverallStatus_GroupFailed() {
 	cp := s.newConnPackage(mj)
 	cp.checkOverallStatus()
 
-	s.Equal(ExecutionStatusFailed, mj.Status)
+	s.Equal(ExecutionStatusFailed, mj.Status.Phase)
 }
 
 func (s *ScrapperTestSuite) TestCheckOverallStatus_GroupRunning() {
@@ -331,7 +331,7 @@ func (s *ScrapperTestSuite) TestCheckOverallStatus_GroupRunning() {
 	cp := s.newConnPackage(mj)
 	cp.checkOverallStatus()
 
-	s.Equal(ExecutionStatusRunning, mj.Status)
+	s.Equal(ExecutionStatusRunning, mj.Status.Phase)
 }
 
 // ==================== MATRIX TEST: JOB STATUS TRANSITIONS ====================

@@ -18,6 +18,8 @@
       - [Manually uninstall CRDs](#manually-uninstall-crds)
     - [Manually undeploy controller](#manually-undeploy-controller)
     - [How it works](#how-it-works)
+    - [Workflow status](#workflow-status)
+    - [Upgrading from string status](#upgrading-from-string-status)
   - [kubectl Plugin](#kubectl-plugin)
   - [Observability](#observability)
     - [Prometheus Metrics](#prometheus-metrics)
@@ -315,6 +317,33 @@ This project aims to follow the Kubernetes [Operator pattern](https://kubernetes
 
 It uses [Controllers](https://kubernetes.io/docs/concepts/architecture/controller/),
 which provide a reconcile function responsible for synchronizing resources until the desired state is reached on the cluster.
+
+### Workflow status
+
+The operator writes `.status` through the status subresource:
+
+```yaml
+status:
+  phase: running            # pending, running, succeeded, failed or aborted
+  observedGeneration: 3     # metadata.generation that this status describes
+  conditions:
+    - type: Ready           # True when the workflow succeeded
+    - type: Progressing     # True while the workflow runs
+```
+
+```sh
+kubectl wait managedjob/<name> --for=condition=Ready --timeout=10m
+```
+
+### Upgrading from string status
+
+**Breaking change:** earlier releases stored `.status` as a string, for example `"running"`. It is now an object. Change every consumer of `.status` to read `.status.phase`.
+
+1. Apply the new CRD before, or together with, the new operator. `helm upgrade` does both. The new operator cannot write status while the old CRD is installed.
+2. No manual data migration is necessary. The operator reads a stored string status and rewrites it as an object on the first reconcile. It keeps the phase.
+3. Upgrade the `kubectl managedjob` plugin. An older plugin cannot decode the object status.
+
+A downgrade is not automatic. An older operator cannot decode an object status.
 
 ## kubectl Plugin
 

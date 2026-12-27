@@ -18,6 +18,7 @@ package controllers
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/lukaszraczylo/pandati"
@@ -75,6 +76,18 @@ func (r *ManagedJobReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		mj:     &managedJob,
 	}
 
+	// A status without observedGeneration is new, or a legacy string. The latter
+	// must be rewritten before any other write, or the API server rejects the object.
+	if managedJob.Status.ObservedGeneration == 0 {
+		phase := managedJob.Status.Phase
+		if phase == "" {
+			phase = ExecutionStatusPending
+		}
+		if err := cp.writeStatus(phase); err != nil {
+			return ctrl.Result{}, fmt.Errorf("initialise status: %w", err)
+		}
+	}
+
 	// Handle deletion with finalizer
 	if !managedJob.DeletionTimestamp.IsZero() {
 		return r.handleDeletion(ctx, cp)
@@ -112,10 +125,12 @@ func (r *ManagedJobReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 	}
 
-	cp.checkOverallStatus()
+	if err := cp.checkOverallStatus(); err != nil {
+		return ctrl.Result{}, fmt.Errorf("update status: %w", err)
+	}
 
 	// If workflow is still running, requeue after a delay to check status
-	if cp.mj.Status == ExecutionStatusRunning {
+	if cp.mj.Status.Phase == ExecutionStatusRunning {
 		return ctrl.Result{RequeueAfter: RequeueDelay}, nil
 	}
 

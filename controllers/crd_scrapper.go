@@ -308,7 +308,7 @@ func (cp *connPackage) executeJob(j *jobsmanagerv1beta1.ManagedJobDefinition, g 
 	return nil
 }
 
-func (cp *connPackage) checkOverallStatus() {
+func (cp *connPackage) checkOverallStatus() error {
 	groupsCompleted := 0
 	failedGroup := ""
 	negativeStatuses := []string{ExecutionStatusFailed, ExecutionStatusAborted}
@@ -320,21 +320,18 @@ func (cp *connPackage) checkOverallStatus() {
 		}
 	}
 
+	phase := ExecutionStatusRunning
 	switch {
 	case failedGroup != "":
-		if cp.mj.Status != ExecutionStatusFailed {
+		phase = ExecutionStatusFailed
+		if cp.mj.Status.Phase != phase {
 			cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failure", eventAction, "Run failed in group %s", failedGroup)
 		}
-		cp.mj.Status = ExecutionStatusFailed
 	case groupsCompleted == len(cp.mj.Spec.Groups):
-		if cp.mj.Status != ExecutionStatusSucceeded {
+		phase = ExecutionStatusSucceeded
+		if cp.mj.Status.Phase != phase {
 			cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Success", eventAction, "Run completed successfully")
 		}
-		cp.mj.Status = ExecutionStatusSucceeded
-	default:
-		cp.mj.Status = ExecutionStatusRunning
 	}
-	if err := cp.r.Status().Update(cp.ctx, cp.mj); err != nil {
-		cp.logger.Error(err, "Failed to update overall status")
-	}
+	return cp.writeStatus(phase)
 }
