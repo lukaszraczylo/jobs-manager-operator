@@ -20,6 +20,7 @@
     - [How it works](#how-it-works)
     - [Workflow status](#workflow-status)
     - [Upgrading from string status](#upgrading-from-string-status)
+    - [Security](#security)
   - [kubectl Plugin](#kubectl-plugin)
   - [Observability](#observability)
     - [Prometheus Metrics](#prometheus-metrics)
@@ -344,6 +345,19 @@ kubectl wait managedjob/<name> --for=condition=Ready --timeout=10m
 3. Upgrade the `kubectl managedjob` plugin. An older plugin cannot decode the object status.
 
 A downgrade is not automatic. An older operator cannot decode an object status.
+
+### Security
+
+The operator creates Jobs with its own permissions. A user who can create or change a `ManagedJob` can therefore run any pod in that namespace, with any ServiceAccount and Secret of that namespace.
+
+- Grant access to `managedjobs` like the right to create Jobs.
+- Install the operator in its own namespace. Do not let users create a `ManagedJob` in it.
+- On Kubernetes 1.30 or later, enforce the rule with `--set admissionPolicy.enabled=true` (helm) or `kubectl apply -f config/admission/policy.yaml`. The policy is off by default.
+
+The operator also applies these limits:
+
+- It manages only the Jobs that it owns. If another object holds a generated Job name, the workflow fails.
+- It fails a workflow whose dependency and parameter expansion is larger than 1.5 MiB, the Kubernetes object limit.
 
 ## kubectl Plugin
 

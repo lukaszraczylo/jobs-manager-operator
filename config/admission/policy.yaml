@@ -1,0 +1,28 @@
+# Requires "create jobs" in the namespace to create a ManagedJob or change its spec.
+# Kubernetes 1.30 or later. Apply with: kubectl apply -f config/admission/policy.yaml
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: jobs-manager-operator-require-job-create
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["jobsmanager.raczylo.com"]
+      apiVersions: ["v1beta1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["managedjobs"]
+  validations:
+  - expression: >-
+      (oldObject != null && object.spec == oldObject.spec) ||
+      authorizer.group('batch').resource('jobs').namespace(object.metadata.namespace).check('create').allowed()
+    message: a ManagedJob runs Jobs, so you need permission to create jobs in this namespace
+    reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: jobs-manager-operator-require-job-create
+spec:
+  policyName: jobs-manager-operator-require-job-create
+  validationActions: ["Deny"]

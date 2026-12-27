@@ -1,0 +1,32 @@
+{{- if .Values.admissionPolicy.enabled }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "chart.fullname" . }}-require-job-create
+  labels:
+  {{- include "chart.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["jobsmanager.raczylo.com"]
+      apiVersions: ["v1beta1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["managedjobs"]
+  validations:
+  - expression: >-
+      (oldObject != null && object.spec == oldObject.spec) ||
+      authorizer.group('batch').resource('jobs').namespace(object.metadata.namespace).check('create').allowed()
+    message: a ManagedJob runs Jobs, so you need permission to create jobs in this namespace
+    reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "chart.fullname" . }}-require-job-create
+  labels:
+  {{- include "chart.labels" . | nindent 4 }}
+spec:
+  policyName: {{ include "chart.fullname" . }}-require-job-create
+  validationActions: ["Deny"]
+{{- end }}

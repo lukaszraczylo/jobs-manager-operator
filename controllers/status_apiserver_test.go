@@ -23,6 +23,7 @@ import (
 )
 
 type apiServer struct {
+	env        *envtest.Environment
 	client     client.Client
 	reconciler *ManagedJobReconciler
 }
@@ -50,6 +51,7 @@ func startAPIServer(t *testing.T) apiServer {
 	require.NoError(t, err)
 
 	return apiServer{
+		env:        env,
 		client:     c,
 		reconciler: &ManagedJobReconciler{Client: c, Scheme: scheme, Recorder: NewFakeRecorder()},
 	}

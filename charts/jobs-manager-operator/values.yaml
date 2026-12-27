@@ -33,6 +33,10 @@ controllerManager:
   serviceAccount:
     annotations: {}
 
+# Require "create jobs" rights to create or change a ManagedJob (Kubernetes 1.30+)
+admissionPolicy:
+  enabled: false
+
 kubernetesClusterDomain: cluster.local
 
 # Metrics service configuration

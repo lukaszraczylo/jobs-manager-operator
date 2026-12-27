@@ -1,4 +1,5 @@
 # permissions for end users to edit managedjobs.
+# Grant it like "create jobs": a ManagedJob runs pods with any ServiceAccount and Secret of its namespace.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
