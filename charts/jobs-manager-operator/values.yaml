@@ -16,6 +16,9 @@ controllerManager:
       LOG_LEVEL: ""
     containerSecurityContext:
       allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      seccompProfile:
+        type: RuntimeDefault
       capabilities:
         drop:
         - ALL
@@ -36,6 +39,10 @@ controllerManager:
 # Require "create jobs" rights to create or change a ManagedJob (Kubernetes 1.30+)
 admissionPolicy:
   enabled: false
+
+# Anonymous usage ping at startup
+telemetry:
+  enabled: true
 
 kubernetesClusterDomain: cluster.local
 
@@ -59,3 +66,6 @@ serviceMonitor:
   interval: 30s
   # Scrape timeout
   scrapeTimeout: 10s
+  # The metrics endpoint uses a self-signed certificate unless you provide one
+  tlsConfig:
+    insecureSkipVerify: true
