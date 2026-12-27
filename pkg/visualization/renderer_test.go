@@ -419,3 +419,17 @@ func TestRenderer_EdgeCases(t *testing.T) {
 		})
 	}
 }
+
+func TestRenderStripsControlCharacters(t *testing.T) {
+	root := NewStatusTreeWithStatus("wf", StatusRunning)
+	root.AddWithStatus("g\x1b[2J\x1b]52;c;aGk=\x07\r\n", StatusPending).Add(RenderDependency("x\u009b31m\x7f", false))
+
+	out := NewRenderer(false).Render(root)
+
+	assert.NotContains(t, out, "\x1b")
+	assert.NotContains(t, out, "\x07")
+	assert.NotContains(t, out, "\r")
+	assert.NotContains(t, out, "\u009b")
+	assert.NotContains(t, out, "\x7f")
+	assert.Equal(t, 3, strings.Count(out, "\n"))
+}

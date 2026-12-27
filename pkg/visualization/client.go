@@ -1,3 +1,4 @@
+// Package visualization renders ManagedJob workflows as trees.
 package visualization
 
 import (

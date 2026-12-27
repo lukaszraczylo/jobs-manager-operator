@@ -109,7 +109,7 @@ func (r *Renderer) renderText(sb *strings.Builder, text, status string, spaces [
 
 // renderTextInline renders text with status inline
 func (r *Renderer) renderTextInline(sb *strings.Builder, text, status string) {
-	sb.WriteString(text)
+	sb.WriteString(printable(text))
 	if status != "" {
 		sb.WriteString(" ")
 		r.renderStatus(sb, status)
