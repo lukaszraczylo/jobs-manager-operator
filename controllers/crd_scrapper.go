@@ -107,10 +107,12 @@ func (cp *connPackage) checkRunningJobsStatus() {
 	}
 
 	activeJobCount := 0
+	owned := map[string]bool{}
 	for _, childJob := range childJobs.Items {
 		if !metav1.IsControlledBy(&childJob, cp.mj) {
 			continue
 		}
+		owned[childJob.Name] = true
 		if childJob.Status.Active > 0 {
 			activeJobCount++
 		}
@@ -126,6 +128,19 @@ func (cp *connPackage) checkRunningJobsStatus() {
 		}
 	}
 	SetActiveJobs(cp.mj.Namespace, cp.mj.Name, float64(activeJobCount))
+
+	// A lost Job fails: a new one would run the work twice, which retries does not allow.
+	for _, group := range cp.mj.Spec.Groups {
+		for _, job := range group.Jobs {
+			name := jobNameGenerator(cp.mj.Name, group.Name, job.Name)
+			if job.Status != ExecutionStatusRunning || owned[name] || !cp.isJobLost(name) {
+				continue
+			}
+			cp.recordTransition(name, job.Status, ExecutionStatusFailed, group.Name)
+			job.Status = ExecutionStatusFailed
+			cp.failDependents(group, job)
+		}
+	}
 }
 
 // jobState derives the status from the Job alone, so that a retried Job cannot flip it.
@@ -263,15 +278,27 @@ func (cp *connPackage) runPendingJobs() {
 
 // isForeignJob reports whether another owner holds the job name.
 func (cp *connPackage) isForeignJob(name string) bool {
-	var existing kbatch.Job
+	existing, err := cp.uncachedJob(name)
+	return err == nil && !metav1.IsControlledBy(existing, cp.mj)
+}
+
+// isJobLost reports whether the API server holds no Job of this workflow under name.
+func (cp *connPackage) isJobLost(name string) bool {
+	existing, err := cp.uncachedJob(name)
+	if err != nil {
+		return apierrors.IsNotFound(err)
+	}
+	return !metav1.IsControlledBy(existing, cp.mj)
+}
+
+func (cp *connPackage) uncachedJob(name string) (*kbatch.Job, error) {
 	var reader client.Reader = cp.r.Client
 	if cp.r.APIReader != nil {
 		reader = cp.r.APIReader
 	}
-	if err := reader.Get(cp.ctx, client.ObjectKey{Namespace: cp.mj.Namespace, Name: name}, &existing); err != nil {
-		return false
-	}
-	return !metav1.IsControlledBy(&existing, cp.mj)
+	job := &kbatch.Job{}
+	err := reader.Get(cp.ctx, client.ObjectKey{Namespace: cp.mj.Namespace, Name: name}, job)
+	return job, err
 }
 
 // failDependents reports a failed job under both names that a dependency can use.
