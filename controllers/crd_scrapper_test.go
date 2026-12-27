@@ -297,7 +297,7 @@ func (s *ScrapperTestSuite) TestCheckOverallStatus_AllGroupsSucceeded() {
 	s.client.AddManagedJob(mj)
 
 	cp := s.newConnPackage(mj)
-	cp.checkOverallStatus()
+	s.NoError(cp.checkOverallStatus())
 
 	s.Equal(ExecutionStatusSucceeded, mj.Status.Phase)
 }
@@ -313,7 +313,7 @@ func (s *ScrapperTestSuite) TestCheckOverallStatus_GroupFailed() {
 	s.client.AddManagedJob(mj)
 
 	cp := s.newConnPackage(mj)
-	cp.checkOverallStatus()
+	s.NoError(cp.checkOverallStatus())
 
 	s.Equal(ExecutionStatusFailed, mj.Status.Phase)
 }
@@ -329,7 +329,7 @@ func (s *ScrapperTestSuite) TestCheckOverallStatus_GroupRunning() {
 	s.client.AddManagedJob(mj)
 
 	cp := s.newConnPackage(mj)
-	cp.checkOverallStatus()
+	s.NoError(cp.checkOverallStatus())
 
 	s.Equal(ExecutionStatusRunning, mj.Status.Phase)
 }

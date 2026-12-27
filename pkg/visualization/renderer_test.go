@@ -312,8 +312,8 @@ func TestRenderDependency_Matrix(t *testing.T) {
 	tests := []struct {
 		name     string
 		depName  string
-		isGroup  bool
 		expected string
+		isGroup  bool
 	}{
 		{
 			name:     "job_dependency",
@@ -352,9 +352,9 @@ func TestRenderDependency_Matrix(t *testing.T) {
 // Test that tree rendering handles edge cases
 func TestRenderer_EdgeCases(t *testing.T) {
 	tests := []struct {
-		name      string
 		buildTree func() *StatusTree
 		verify    func(*testing.T, string)
+		name      string
 	}{
 		{
 			name: "empty_text_node",

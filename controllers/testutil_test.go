@@ -41,30 +41,26 @@ const (
 
 // MockClient implements a mock Kubernetes client for testing
 type MockClient struct {
-	mu sync.RWMutex
-
+	// Error injection for different operations
+	GetError      error
+	ListError     error
+	CreateError   error
+	UpdateError   error
+	DeleteError   error
+	FailOnNthCall map[string]int // operation -> fail on nth call
 	// Storage for mock objects
 	managedJobs map[string]*jobsmanagerv1beta1.ManagedJob
 	jobs        map[string]*kbatch.Job
-
-	// Error injection for different operations
-	GetError    error
-	ListError   error
-	CreateError error
-	UpdateError error
-	DeleteError error
-
 	// Call counters for verification
 	GetCalls    int
 	ListCalls   int
 	CreateCalls int
 	UpdateCalls int
 	DeleteCalls int
-
+	mu          sync.RWMutex
 	// Behavior modifiers
 	SimulateConflictOnUpdate bool
 	SimulateSlowResponse     bool
-	FailOnNthCall            map[string]int // operation -> fail on nth call
 }
 
 // NewMockClient creates a new mock client

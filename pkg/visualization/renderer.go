@@ -27,13 +27,13 @@ const (
 
 // Renderer handles tree rendering with optional color support
 type Renderer struct {
-	useColor bool
 	green    *color.Color
 	yellow   *color.Color
 	red      *color.Color
 	gray     *color.Color
 	magenta  *color.Color
 	cyan     *color.Color
+	useColor bool
 }
 
 // NewRenderer creates a new Renderer

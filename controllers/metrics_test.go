@@ -66,12 +66,12 @@ func TestSetActiveJobs(t *testing.T) {
 
 func TestMetricsLabels(t *testing.T) {
 	tests := []struct {
+		metric    *prometheus.CounterVec
+		recorder  func(ns, wf, grp string)
 		name      string
 		namespace string
 		workflow  string
 		group     string
-		metric    *prometheus.CounterVec
-		recorder  func(ns, wf, grp string)
 	}{
 		{
 			name:      "created_metric_labels",

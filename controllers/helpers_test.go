@@ -27,8 +27,8 @@ import (
 func TestJobNameGenerator(t *testing.T) {
 	tests := []struct {
 		name     string
-		parts    []string
 		expected string
+		parts    []string
 	}{
 		{
 			name:     "single part",
@@ -107,8 +107,8 @@ func TestGetImagePullPolicy(t *testing.T) {
 
 func TestGetResources(t *testing.T) {
 	tests := []struct {
-		name      string
 		resources *corev1.ResourceRequirements
+		name      string
 		expectNil bool
 	}{
 		{

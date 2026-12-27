@@ -1,3 +1,4 @@
+// Package controllers reconciles ManagedJob workflows.
 package controllers
 
 // +kubebuilder:validation:Enum=Allow;Forbid;Replace

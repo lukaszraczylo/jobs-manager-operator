@@ -319,15 +319,15 @@ func (s *ReconcilerTestSuite) TestReconcile_ReallyBad_ListJobsError_Continues() 
 
 func TestReconcile_WorkflowScenarios(t *testing.T) {
 	tests := []struct {
-		name               string
-		scenario           TestScenario
 		setupMJ            func() *jobsmanagerv1beta1.ManagedJob
 		setupJobs          func() []*kbatch.Job
 		clientSetup        func(*MockClient)
+		validateResult     func(*testing.T, *MockClient, ctrl.Result)
+		name               string
+		scenario           TestScenario
+		expectRequeueAfter time.Duration
 		expectError        bool
 		expectRequeue      bool
-		expectRequeueAfter time.Duration
-		validateResult     func(*testing.T, *MockClient, ctrl.Result)
 	}{
 		// GOOD SCENARIOS
 		{
@@ -526,10 +526,10 @@ func TestReconcile_WorkflowScenarios(t *testing.T) {
 
 func TestReconcile_EdgeCases(t *testing.T) {
 	tests := []struct {
-		name        string
-		description string
 		setup       func(*MockClient) *jobsmanagerv1beta1.ManagedJob
 		validate    func(*testing.T, *MockClient, ctrl.Result, error)
+		name        string
+		description string
 	}{
 		{
 			name:        "empty_groups",
@@ -650,9 +650,9 @@ func TestReconcile_EdgeCases(t *testing.T) {
 
 func TestReconcile_KubernetesVolatility(t *testing.T) {
 	tests := []struct {
+		clientSetup func(*MockClient)
 		name        string
 		description string
-		clientSetup func(*MockClient)
 		expectError bool
 	}{
 		{

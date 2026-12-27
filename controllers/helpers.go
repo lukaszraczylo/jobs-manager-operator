@@ -18,16 +18,16 @@ func jobNameGenerator(name ...string) string {
 }
 
 type connPackage struct {
-	r      *ManagedJobReconciler
-	ctx    context.Context
-	req    ctrl.Request
-	mtx    sync.Mutex
-	mj     *jobsmanagerv1beta1.ManagedJob
-	logger logr.Logger
+	ctx context.Context
+	r   *ManagedJobReconciler
+	mj  *jobsmanagerv1beta1.ManagedJob
 	// jobDepMap maps job names to dependencies that reference them (for O(1) lookup)
 	jobDepMap map[string][]*jobsmanagerv1beta1.ManagedJobDependencies
 	// groupDepMap maps group names to dependencies that reference them (for O(1) lookup)
 	groupDepMap map[string][]*jobsmanagerv1beta1.ManagedJobDependencies
+	req         ctrl.Request
+	logger      logr.Logger
+	mtx         sync.Mutex
 }
 
 // buildDependencyMaps constructs lookup maps for efficient dependency status updates.
@@ -52,7 +52,7 @@ func (cp *connPackage) buildDependencyMaps() {
 
 func (cp *connPackage) getOwnerReference() (metav1.OwnerReference, error) {
 	mj := &jobsmanagerv1beta1.ManagedJob{}
-	err := cp.r.Client.Get(cp.ctx, cp.req.NamespacedName, mj)
+	err := cp.r.Get(cp.ctx, cp.req.NamespacedName, mj)
 	if err != nil {
 		return metav1.OwnerReference{}, err
 	}
@@ -75,7 +75,7 @@ func (cp *connPackage) updateCRDStatusDirectly() error {
 		return err
 	}
 
-	if err := cp.r.Client.Get(cp.ctx, cp.req.NamespacedName, cp.mj); err != nil {
+	if err := cp.r.Get(cp.ctx, cp.req.NamespacedName, cp.mj); err != nil {
 		cp.logger.Error(err, "Unable to get updated ManagedJob")
 		return err
 	}

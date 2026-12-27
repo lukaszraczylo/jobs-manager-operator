@@ -89,7 +89,7 @@ func (cp *connPackage) checkRunningJobsStatus() {
 		LabelWorkflowName: cp.mj.Name,
 	})
 	listOptions := &client.ListOptions{LabelSelector: labelSelector, Namespace: cp.mj.Namespace}
-	err := cp.r.Client.List(cp.ctx, &childJobs, listOptions)
+	err := cp.r.List(cp.ctx, &childJobs, listOptions)
 	if err != nil {
 		cp.logger.Error(err, "Unable to list child jobs")
 		return
@@ -298,7 +298,7 @@ func (cp *connPackage) executeJob(j *jobsmanagerv1beta1.ManagedJobDefinition, g 
 
 	k8sJob.SetOwnerReferences([]metav1.OwnerReference{ownerRef})
 
-	err = cp.r.Client.Create(cp.ctx, &k8sJob)
+	err = cp.r.Create(cp.ctx, &k8sJob)
 	if err != nil || pandati.IsZero(k8sJob) {
 		return err
 	}

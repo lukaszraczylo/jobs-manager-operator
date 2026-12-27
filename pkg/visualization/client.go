@@ -90,7 +90,7 @@ func BuildTree(mj *jobsmanagerv1beta1.ManagedJob) *StatusTree {
 	return root
 }
 
-// GetStatusSummary returns a summary of job statuses
+// StatusSummary counts the jobs of a ManagedJob by status.
 type StatusSummary struct {
 	Name      string
 	Namespace string
