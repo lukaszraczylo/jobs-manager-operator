@@ -118,7 +118,7 @@ func (r *Renderer) renderTextInline(sb *strings.Builder, text, status string) {
 
 // renderStatus renders the status with appropriate color
 func (r *Renderer) renderStatus(sb *strings.Builder, status string) {
-	statusText := "[" + status + "]"
+	statusText := "[" + printable(status) + "]"
 
 	if !r.useColor {
 		sb.WriteString(statusText)

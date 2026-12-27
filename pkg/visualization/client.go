@@ -110,7 +110,7 @@ func GetStatusSummary(mj *jobsmanagerv1beta1.ManagedJob) StatusSummary {
 	summary := StatusSummary{
 		Name:      mj.Name,
 		Namespace: mj.Namespace,
-		Status:    mj.Status.Phase,
+		Status:    printable(mj.Status.Phase),
 		Groups:    len(mj.Spec.Groups),
 	}
 
