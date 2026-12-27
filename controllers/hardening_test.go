@@ -285,3 +285,36 @@ func TestNamesAreValidatedByTheCRD(t *testing.T) {
 		})
 	}
 }
+
+func TestRetriesBecomeTheBackoffLimit(t *testing.T) {
+	tests := []struct {
+		name    string
+		retries int
+		want    int32
+	}{
+		{name: "good value", retries: 3, want: 3},
+		{name: "edge zero means no retry", retries: 0, want: 0},
+		{name: "bad value falls back to one", retries: 101, want: 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			c := NewMockClient()
+			mj := oneJobWorkflow("wf")
+			mj.Spec.Retries = tt.retries
+			require.NoError(t, c.Create(ctx, mj))
+			r := &ManagedJobReconciler{Client: c, Recorder: NewFakeRecorder()}
+			for range 4 {
+				_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "default", Name: "wf"}})
+				require.NoError(t, err)
+			}
+
+			require.Len(t, c.jobs, 1)
+			for _, job := range c.jobs {
+				require.NotNil(t, job.Spec.BackoffLimit)
+				assert.Equal(t, tt.want, *job.Spec.BackoffLimit)
+			}
+		})
+	}
+}

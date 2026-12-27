@@ -322,9 +322,6 @@ func dependenciesSucceeded(job *jobsmanagerv1beta1.ManagedJobDefinition) bool {
 func (cp *connPackage) executeJob(j *jobsmanagerv1beta1.ManagedJobDefinition, g *jobsmanagerv1beta1.ManagedJobGroup) (err error) {
 	generatedJobName := jobNameGenerator(cp.mj.Name, g.Name, j.Name)
 	convertRetries := func(retries int) *int32 {
-		if retries == 0 {
-			return nil
-		}
 		// Ensure retries is within int32 bounds (max reasonable value for k8s backoff limit)
 		if retries < 0 || retries > 100 {
 			retries = 1 // default to 1 for invalid values
