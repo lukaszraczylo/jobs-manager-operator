@@ -244,13 +244,13 @@ func (cp *connPackage) runPendingJobs() {
 									group.Status = ExecutionStatusFailed
 									cp.failDependents(group, job)
 									cp.updateDependentGroups(group.Name, ExecutionStatusFailed)
-									cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failed", eventAction, "Job %s from group %s failed", job.Name, group.Name)
+									cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failed", eventAction, "Job %q from group %q failed", job.Name, group.Name)
 								}
 								return
 							}
 							job.Status = ExecutionStatusRunning
 							cp.updateDependentJobs(job.Name, ExecutionStatusRunning)
-							cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Running", eventAction, "Job %s from group %s running", job.Name, group.Name)
+							cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Running", eventAction, "Job %q from group %q running", job.Name, group.Name)
 						}
 					}
 				}
@@ -411,7 +411,7 @@ func (cp *connPackage) checkOverallStatus() error {
 	case failedGroup != "":
 		phase = ExecutionStatusFailed
 		if cp.mj.Status.Phase != phase {
-			cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failure", eventAction, "Run failed in group %s", failedGroup)
+			cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failure", eventAction, "Run failed in group %q", failedGroup)
 		}
 	case groupsCompleted == len(cp.mj.Spec.Groups):
 		phase = ExecutionStatusSucceeded

@@ -19,6 +19,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/yaml"
 
@@ -254,4 +255,33 @@ func TestOverriddenParameterMapsAreNotCopied(t *testing.T) {
 	assert.Equal(t, child.Labels, got.Labels)
 	assert.Equal(t, child.Annotations, got.Annotations)
 	assert.Less(t, allocations, 20.0)
+}
+
+func TestNamesAreValidatedByTheCRD(t *testing.T) {
+	s := startAPIServer(t)
+	ctx := context.Background()
+
+	tests := []struct {
+		name  string
+		group string
+		valid bool
+	}{
+		{name: "good lower case", group: "init-group", valid: true},
+		{name: "good mixed case and dots", group: "Init.group_1", valid: true},
+		{name: "bad escape sequence", group: "a\x1b[2J"},
+		{name: "bad space", group: "a b"},
+	}
+
+	for i, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mj := oneJobWorkflow(fmt.Sprintf("names-%d", i))
+			mj.ObjectMeta = metav1.ObjectMeta{Name: mj.Name, Namespace: mj.Namespace}
+			mj.Status = jobsmanagerv1beta1.ManagedJobStatus{}
+			mj.Spec.Groups[0].Name = tt.group
+
+			err := s.client.Create(ctx, mj, client.DryRunAll)
+
+			assert.Equal(t, tt.valid, err == nil, "%v", err)
+		})
+	}
 }

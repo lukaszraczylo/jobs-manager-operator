@@ -65,6 +65,7 @@ spec:
                             default: ""
                             description: Name is the identifier of the dependency
                               (job or group name)
+                            pattern: ^[A-Za-z0-9._-]*$
                             type: string
                           status:
                             description: Status tracks the execution status of the
@@ -2607,6 +2608,7 @@ spec:
                                   default: ""
                                   description: Name is the identifier of the dependency
                                     (job or group name)
+                                  pattern: ^[A-Za-z0-9._-]*$
                                   type: string
                                 status:
                                   description: Status tracks the execution status
@@ -2631,7 +2633,7 @@ spec:
                             description: Name is the unique identifier for this job
                               within the group
                             maxLength: 40
-                            pattern: '[a-z0-9-]+'
+                            pattern: ^[A-Za-z0-9._-]+$
                             type: string
                           parallel:
                             default: false
@@ -5162,7 +5164,7 @@ spec:
                       description: Name is the unique identifier for this group within
                         the workflow
                       maxLength: 40
-                      pattern: '[a-z0-9-]+'
+                      pattern: ^[A-Za-z0-9._-]+$
                       type: string
                     parallel:
                       default: false

@@ -28,6 +28,7 @@ type ManagedJobDependencies struct {
 	// Name is the identifier of the dependency (job or group name)
 	// +kubebuilder:validation:Optional
 	// +kubebuilder:default=""
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9._-]*$`
 	Name string `json:"name"`
 	// Status tracks the execution status of the dependency
 	// +kubebuilder:validation:Enum=pending;running;succeeded;failed;aborted
@@ -45,7 +46,7 @@ type ManagedJobDefinition struct {
 	// Name is the unique identifier for this job within the group
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MaxLength=40
-	// +kubebuilder:validation:Pattern=[a-z0-9-]+
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9._-]+$`
 	Name string `json:"name"`
 	// Image is the container image to run for this job
 	// +kubebuilder:validation:Required
@@ -77,7 +78,7 @@ type ManagedJobGroup struct {
 	// Name is the unique identifier for this group within the workflow
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MaxLength=40
-	// +kubebuilder:validation:Pattern=[a-z0-9-]+
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9._-]+$`
 	Name string `json:"name"`
 	// Status tracks the execution status of this group
 	// +kubebuilder:validation:Optional
