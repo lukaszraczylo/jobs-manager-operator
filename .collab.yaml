@@ -1,0 +1,4 @@
+base: main
+gates: ["make test"]
+reuse_green: on
+gate_timeout: 15m
