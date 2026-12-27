@@ -23,6 +23,8 @@ import (
 
 	"github.com/lukaszraczylo/pandati"
 	kbatch "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -56,6 +58,7 @@ type ManagedJobReconciler struct {
 //+kubebuilder:rbac:groups=jobsmanager.raczylo.com,resources=managedjobs/finalizers,verbs=update
 //+kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups="",resources=events,verbs=create;update;patch;delete;get;list;watch
+//+kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
 // Reconcile ensures ManagedJob workflows progress toward completion.
 // It orchestrates job execution respecting dependencies, manages retries,
@@ -101,6 +104,16 @@ func (r *ManagedJobReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 			return ctrl.Result{}, err
 		}
 		return ctrl.Result{RequeueAfter: time.Second}, nil
+	}
+
+	if expansionTooLarge(cp.mj) {
+		if cp.mj.Status.Phase != ExecutionStatusFailed {
+			r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "TooLarge", eventAction, "Workflow expands beyond %d bytes", maxExpandedBytes)
+		}
+		if err := cp.writeStatus(ExecutionStatusFailed); err != nil {
+			return ctrl.Result{}, fmt.Errorf("update status: %w", err)
+		}
+		return ctrl.Result{}, nil
 	}
 
 	originalMainJobDefinition := cp.mj.DeepCopy()
@@ -151,6 +164,8 @@ func (r *ManagedJobReconciler) handleDeletion(ctx context.Context, cp *connPacka
 		return ctrl.Result{}, err
 	}
 
+	forgetMetrics(cp.mj.Namespace, cp.mj.Name)
+
 	// Remove finalizer
 	controllerutil.RemoveFinalizer(cp.mj, FinalizerName)
 	if err := r.Update(ctx, cp.mj); err != nil {
@@ -173,13 +188,16 @@ func (r *ManagedJobReconciler) deleteChildJobs(ctx context.Context, cp *connPack
 		Namespace:     cp.mj.Namespace,
 	}
 
-	if err := r.Client.List(ctx, &childJobs, listOptions); err != nil {
+	if err := r.List(ctx, &childJobs, listOptions); err != nil {
 		return err
 	}
 
 	for i := range childJobs.Items {
 		job := &childJobs.Items[i]
-		if err := r.Client.Delete(ctx, job, client.PropagationPolicy("Background")); err != nil {
+		if !metav1.IsControlledBy(job, cp.mj) {
+			continue
+		}
+		if err := r.Delete(ctx, job, client.PropagationPolicy("Background")); err != nil {
 			cp.logger.Error(err, "Failed to delete child job", "job", job.Name)
 			// Continue trying to delete other jobs
 		} else {

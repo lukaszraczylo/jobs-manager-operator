@@ -476,6 +476,13 @@ func NewTestK8sJob(name, namespace, workflowName, groupName string, status kbatc
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: namespace,
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: jobsmanagerv1beta1.GroupVersion.String(),
+				Kind:       "ManagedJob",
+				Name:       workflowName,
+				UID:        types.UID("test-uid-" + workflowName),
+				Controller: new(true),
+			}},
 			Labels: map[string]string{
 				LabelWorkflowName: workflowName,
 				LabelGroupName:    groupName,

@@ -83,3 +83,13 @@ func RecordJobFailed(namespace, workflow, group string) {
 func SetActiveJobs(namespace, workflow string, count float64) {
 	ActiveJobs.WithLabelValues(namespace, workflow).Set(count)
 }
+
+// forgetMetrics drops the series of a deleted workflow.
+func forgetMetrics(namespace, workflow string) {
+	labels := prometheus.Labels{"namespace": namespace, "workflow": workflow}
+	JobsCreatedTotal.DeletePartialMatch(labels)
+	JobsSucceededTotal.DeletePartialMatch(labels)
+	JobsFailedTotal.DeletePartialMatch(labels)
+	ReconciliationDuration.DeletePartialMatch(labels)
+	ActiveJobs.DeletePartialMatch(labels)
+}

@@ -97,6 +97,9 @@ func (cp *connPackage) checkRunningJobsStatus() {
 
 	activeJobCount := 0
 	for _, childJob := range childJobs.Items {
+		if !metav1.IsControlledBy(&childJob, cp.mj) {
+			continue
+		}
 		if childJob.Status.Active > 0 {
 			activeJobCount++
 		}
@@ -202,7 +205,7 @@ func (cp *connPackage) runPendingJobs() {
 							err := cp.executeJob(job, group)
 							if err != nil {
 								cp.logger.Error(err, "Unable to execute job", "job", job.Name, "group", group.Name)
-								if !apierrors.IsAlreadyExists(err) {
+								if !apierrors.IsAlreadyExists(err) || cp.isForeignJob(jobNameGenerator(cp.mj.Name, group.Name, job.Name)) {
 									job.Status = ExecutionStatusFailed
 									group.Status = ExecutionStatusFailed
 									cp.updateDependentJobs(job.Name, ExecutionStatusFailed)
@@ -220,6 +223,15 @@ func (cp *connPackage) runPendingJobs() {
 			}
 		}
 	}
+}
+
+// isForeignJob reports whether another owner holds the job name.
+func (cp *connPackage) isForeignJob(name string) bool {
+	var existing kbatch.Job
+	if err := cp.r.Get(cp.ctx, client.ObjectKey{Namespace: cp.mj.Namespace, Name: name}, &existing); err != nil {
+		return false
+	}
+	return !metav1.IsControlledBy(&existing, cp.mj)
 }
 
 func (cp *connPackage) executeJob(j *jobsmanagerv1beta1.ManagedJobDefinition, g *jobsmanagerv1beta1.ManagedJobGroup) (err error) {
