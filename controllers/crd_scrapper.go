@@ -99,10 +99,11 @@ func (cp *connPackage) checkRunningJobsStatus() {
 		job   *jobsmanagerv1beta1.ManagedJobDefinition
 		group string
 	}
-	definitions := make(map[string]definition)
+	definitions := make(map[string][]definition) // names can collide across groups
 	for _, group := range cp.mj.Spec.Groups {
 		for _, job := range group.Jobs {
-			definitions[jobNameGenerator(cp.mj.Name, group.Name, job.Name)] = definition{job: job, group: group.Name}
+			name := jobNameGenerator(cp.mj.Name, group.Name, job.Name)
+			definitions[name] = append(definitions[name], definition{job: job, group: group.Name})
 		}
 	}
 
@@ -114,16 +115,14 @@ func (cp *connPackage) checkRunningJobsStatus() {
 		if childJob.Status.Active > 0 {
 			activeJobCount++
 		}
-		found, ok := definitions[childJob.Name]
-		if !ok {
-			continue
+		for _, found := range definitions[childJob.Name] {
+			job := found.job
+			if state := jobState(childJob.Status); state != "" && state != job.Status {
+				cp.recordTransition(childJob.Name, job.Status, state, found.group)
+				job.Status = state
+			}
+			cp.updateDependentJobs(childJob.Name, job.Status)
 		}
-		job := found.job
-		if state := jobState(childJob.Status); state != "" && state != job.Status {
-			cp.recordTransition(childJob.Name, job.Status, state, found.group)
-			job.Status = state
-		}
-		cp.updateDependentJobs(childJob.Name, job.Status)
 	}
 	SetActiveJobs(cp.mj.Namespace, cp.mj.Name, float64(activeJobCount))
 }
@@ -179,6 +178,10 @@ func (cp *connPackage) runPendingJobs() {
 			cp.updateDependentGroups(group.Name, group.Status)
 		}
 
+		if cp.failStalledGroup(group) {
+			continue
+		}
+
 		approvedStatuses = []string{ExecutionStatusPending, ExecutionStatusRunning}
 		if pandati.ExistsInSlice(approvedStatuses, group.Status) {
 			if len(group.Dependencies) > 0 {
@@ -216,7 +219,7 @@ func (cp *connPackage) runPendingJobs() {
 								}
 								if jobDep.Status == ExecutionStatusFailed {
 									job.Status = ExecutionStatusAborted
-									cp.updateDependentJobs(job.Name, ExecutionStatusFailed)
+									cp.failDependents(group, job)
 								}
 							}
 							if jobsCompleted == len(job.Dependencies) {
@@ -238,7 +241,7 @@ func (cp *connPackage) runPendingJobs() {
 								if !apierrors.IsAlreadyExists(err) || cp.isForeignJob(jobNameGenerator(cp.mj.Name, group.Name, job.Name)) {
 									job.Status = ExecutionStatusFailed
 									group.Status = ExecutionStatusFailed
-									cp.updateDependentJobs(job.Name, ExecutionStatusFailed)
+									cp.failDependents(group, job)
 									cp.updateDependentGroups(group.Name, ExecutionStatusFailed)
 									cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failed", eventAction, "Job %s from group %s failed", job.Name, group.Name)
 								}
@@ -262,6 +265,51 @@ func (cp *connPackage) isForeignJob(name string) bool {
 		return false
 	}
 	return !metav1.IsControlledBy(&existing, cp.mj)
+}
+
+// failDependents reports a failed job under both names that a dependency can use.
+func (cp *connPackage) failDependents(group *jobsmanagerv1beta1.ManagedJobGroup, job *jobsmanagerv1beta1.ManagedJobDefinition) {
+	cp.updateDependentJobs(job.Name, ExecutionStatusFailed)
+	cp.updateDependentJobs(jobNameGenerator(cp.mj.Name, group.Name, job.Name), ExecutionStatusFailed)
+}
+
+// failStalledGroup fails a group that has a failed job and nothing left that can run.
+func (cp *connPackage) failStalledGroup(group *jobsmanagerv1beta1.ManagedJobGroup) bool {
+	failed := false
+	for _, job := range group.Jobs {
+		switch job.Status {
+		case ExecutionStatusRunning:
+			return false
+		case ExecutionStatusFailed, ExecutionStatusAborted:
+			failed = true
+		case ExecutionStatusPending:
+			if dependenciesSucceeded(job) {
+				return false
+			}
+		}
+	}
+	if !failed {
+		return false
+	}
+
+	for _, job := range group.Jobs {
+		if job.Status == ExecutionStatusPending {
+			job.Status = ExecutionStatusAborted
+			cp.failDependents(group, job)
+		}
+	}
+	group.Status = ExecutionStatusFailed
+	cp.updateDependentGroups(group.Name, ExecutionStatusFailed)
+	return true
+}
+
+func dependenciesSucceeded(job *jobsmanagerv1beta1.ManagedJobDefinition) bool {
+	for _, dependency := range job.Dependencies {
+		if dependency.Status != ExecutionStatusSucceeded {
+			return false
+		}
+	}
+	return true
 }
 
 func (cp *connPackage) executeJob(j *jobsmanagerv1beta1.ManagedJobDefinition, g *jobsmanagerv1beta1.ManagedJobGroup) (err error) {
@@ -326,7 +374,7 @@ func (cp *connPackage) executeJob(j *jobsmanagerv1beta1.ManagedJobDefinition, g 
 							Resources:       getResources(j.CompiledParams.Resources),
 						},
 					},
-					RestartPolicy: corev1.RestartPolicy(j.CompiledParams.RestartPolicy),
+					RestartPolicy: getRestartPolicy(j.CompiledParams.RestartPolicy),
 				},
 			},
 			BackoffLimit: convertRetries(cp.mj.Spec.Retries),

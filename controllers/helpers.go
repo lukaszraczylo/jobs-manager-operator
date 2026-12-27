@@ -85,6 +85,15 @@ func getImagePullPolicy(policy string) corev1.PullPolicy {
 	return corev1.PullPolicy(policy)
 }
 
+// getRestartPolicy returns the specified policy or OnFailure as default.
+// The CRD has no default, which would override the spec-level policy on every job.
+func getRestartPolicy(policy string) corev1.RestartPolicy {
+	if policy == "" {
+		return corev1.RestartPolicyOnFailure
+	}
+	return corev1.RestartPolicy(policy)
+}
+
 // getResources returns the resource requirements or empty requirements if nil
 func getResources(resources *corev1.ResourceRequirements) corev1.ResourceRequirements {
 	if resources == nil {

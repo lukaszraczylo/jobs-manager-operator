@@ -115,7 +115,6 @@ type ManagedJobParameters struct {
 	ServiceAccount string `json:"serviceAccount,omitempty"`
 	// RestartPolicy defines the pod restart policy (Never, OnFailure)
 	// +kubebuilder:validation:Optional
-	// +kubebuilder:default=OnFailure
 	// +kubebuilder:validation:Enum=Never;OnFailure
 	RestartPolicy string `json:"restartPolicy,omitempty"`
 	// ImagePullPolicy defines when to pull the container image

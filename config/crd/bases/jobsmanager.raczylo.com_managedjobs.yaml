@@ -422,7 +422,6 @@ spec:
                                     type: object
                                 type: object
                               restartPolicy:
-                                default: OnFailure
                                 description: RestartPolicy defines the pod restart
                                   policy (Never, OnFailure)
                                 enum:
@@ -2968,7 +2967,6 @@ spec:
                                     type: object
                                 type: object
                               restartPolicy:
-                                default: OnFailure
                                 description: RestartPolicy defines the pod restart
                                   policy (Never, OnFailure)
                                 enum:
@@ -5495,7 +5493,6 @@ spec:
                               type: object
                           type: object
                         restartPolicy:
-                          default: OnFailure
                           description: RestartPolicy defines the pod restart policy
                             (Never, OnFailure)
                           enum:
@@ -7977,7 +7974,6 @@ spec:
                         type: object
                     type: object
                   restartPolicy:
-                    default: OnFailure
                     description: RestartPolicy defines the pod restart policy (Never,
                       OnFailure)
                     enum:
