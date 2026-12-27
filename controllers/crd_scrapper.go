@@ -121,7 +121,9 @@ func (cp *connPackage) checkRunningJobsStatus() {
 				cp.recordTransition(childJob.Name, job.Status, state, found.group)
 				job.Status = state
 			}
-			cp.updateDependentJobs(childJob.Name, job.Status)
+		}
+		if found := definitions[childJob.Name]; len(found) > 0 {
+			cp.updateDependentJobs(childJob.Name, found[len(found)-1].job.Status)
 		}
 	}
 	SetActiveJobs(cp.mj.Namespace, cp.mj.Name, float64(activeJobCount))
