@@ -359,6 +359,10 @@ The operator also applies these limits:
 - It manages only the Jobs that it owns. If another object holds a generated Job name, the workflow fails.
 - It fails a workflow whose dependency and parameter expansion is larger than 1.5 MiB, the Kubernetes object limit.
 
+#### Operator memory
+
+One ManagedJob close to the 1.5 MiB object limit can need more than 460 MiB of operator memory. The default limit is 512Mi, and `GOMEMLIMIT` follows the limit. Use a `ResourceQuota` to limit the number of large objects in a namespace. If you set a lower limit, a large object can stop the operator.
+
 ## kubectl Plugin
 
 The operator includes a kubectl plugin for visualizing job dependency graphs. Install it using the provided script:
@@ -441,7 +445,7 @@ controllerManager:
 
 On startup the manager sends one anonymous adoption ping: project name, version and timestamp. It has a 2-second timeout and cannot block startup.
 
-To opt out, set `DO_NOT_TRACK=1`, `OSS_TELEMETRY_DISABLED=1` or `JOBS_MANAGER_OPERATOR_DISABLE_TELEMETRY=1` in the manager container environment. See [oss-telemetry](https://github.com/lukaszraczylo/oss-telemetry#disabling-telemetry) for the wire format and source.
+With Helm, set `telemetry.enabled=false`. Alternatively, set `DO_NOT_TRACK=1`, `OSS_TELEMETRY_DISABLED=1` or `JOBS_MANAGER_OPERATOR_DISABLE_TELEMETRY=1` in the manager container environment. See [oss-telemetry](https://github.com/lukaszraczylo/oss-telemetry#disabling-telemetry) for the wire format and source.
 
 ## License
 
