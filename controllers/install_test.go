@@ -41,6 +41,7 @@ func TestInstallScriptVerifiesChecksum(t *testing.T) {
 		{name: "good checksum and signature", checksums: good, cosign: "exit 0", installs: true},
 		{name: "bad checksum", checksums: fmt.Sprintf("%x  %s\n", sha256.Sum256(nil), name), cosign: "exit 0"},
 		{name: "bad signature", checksums: good, cosign: "exit 1"},
+		{name: "bad signature from another ref", checksums: good, cosign: `case "$*" in *"--certificate-github-workflow-ref refs/heads/main"*) exit 1;; esac`, installs: false},
 		{name: "edge archive not listed", checksums: "", cosign: "exit 0"},
 	}
 

@@ -18,6 +18,8 @@ permissions:
 
 jobs:
   release:
+    # The installer accepts signatures from main only.
+    if: github.ref == 'refs/heads/main'
     uses: lukaszraczylo/shared-actions/.github/workflows/go-release.yaml@f0e4ed90bd3d53aaa90d0f13ea13fb2f74a565ff # main
     with:
       go-version: "1.27.5"
@@ -27,6 +29,8 @@ jobs:
   publish-helm-chart:
     needs: release
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

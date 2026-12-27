@@ -138,6 +138,7 @@ verify_download() {
             --certificate-identity-regexp '^https://github\.com/lukaszraczylo/shared-actions/\.github/workflows/go-release\.yaml@' \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-github-workflow-repository "$GITHUB_REPO" \
+            --certificate-github-workflow-ref refs/heads/main \
             "$dir/checksums.txt" || error "Signature verification failed"
     else
         warn "cosign not found: checking the checksum only, not the signature"

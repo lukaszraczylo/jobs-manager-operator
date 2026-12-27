@@ -352,7 +352,7 @@ The operator creates Jobs with its own permissions. A user who can create or cha
 
 - Grant access to `managedjobs` like the right to create Jobs.
 - Install the operator in its own namespace. Do not let users create a `ManagedJob` in it.
-- On Kubernetes 1.30 or later, enforce the rule with `--set admissionPolicy.enabled=true` (helm) or `kubectl apply -f config/admission/policy.yaml`. The policy is off by default.
+- On Kubernetes 1.30 or later, enforce the rule with `--set admissionPolicy.enabled=true` (helm) or `kubectl apply -f config/admission/policy.yaml`. The policy is off by default. It checks new writes only, so review the `ManagedJob` objects that already exist when you enable it.
 
 The operator also applies these limits:
 
