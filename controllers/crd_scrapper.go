@@ -95,6 +95,17 @@ func (cp *connPackage) checkRunningJobsStatus() {
 		return
 	}
 
+	type definition struct {
+		job   *jobsmanagerv1beta1.ManagedJobDefinition
+		group string
+	}
+	definitions := make(map[string]definition)
+	for _, group := range cp.mj.Spec.Groups {
+		for _, job := range group.Jobs {
+			definitions[jobNameGenerator(cp.mj.Name, group.Name, job.Name)] = definition{job: job, group: group.Name}
+		}
+	}
+
 	activeJobCount := 0
 	for _, childJob := range childJobs.Items {
 		if !metav1.IsControlledBy(&childJob, cp.mj) {
@@ -103,29 +114,48 @@ func (cp *connPackage) checkRunningJobsStatus() {
 		if childJob.Status.Active > 0 {
 			activeJobCount++
 		}
-		for _, group := range cp.mj.Spec.Groups {
-			for _, job := range group.Jobs {
-				generatedJobName := jobNameGenerator(cp.mj.Name, group.Name, job.Name)
-				if childJob.Name == generatedJobName {
-					if childJob.Status.Succeeded > 0 && job.Status != ExecutionStatusSucceeded {
-						cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Completed", eventAction, "Job %s completed [prev: %s]", childJob.Name, job.Status)
-						job.Status = ExecutionStatusSucceeded
-						RecordJobSucceeded(cp.mj.Namespace, cp.mj.Name, group.Name)
-					} else if childJob.Status.Failed > 0 && job.Status != ExecutionStatusFailed {
-						cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeWarning, "Failed", eventAction, "Job %s failed [prev: %s]", childJob.Name, job.Status)
-						job.Status = ExecutionStatusFailed
-						RecordJobFailed(cp.mj.Namespace, cp.mj.Name, group.Name)
-					} else if childJob.Status.Active > 0 && job.Status != ExecutionStatusRunning {
-						cp.r.Recorder.Eventf(cp.mj, nil, corev1.EventTypeNormal, "Running", eventAction, "Job %s running [prev: %s]", childJob.Name, job.Status)
-						job.Status = ExecutionStatusRunning
-					}
-					cp.updateDependentJobs(generatedJobName, job.Status)
-					continue
-				}
-			}
+		found, ok := definitions[childJob.Name]
+		if !ok {
+			continue
 		}
+		job := found.job
+		if state := jobState(childJob.Status); state != "" && state != job.Status {
+			cp.recordTransition(childJob.Name, job.Status, state, found.group)
+			job.Status = state
+		}
+		cp.updateDependentJobs(childJob.Name, job.Status)
 	}
 	SetActiveJobs(cp.mj.Namespace, cp.mj.Name, float64(activeJobCount))
+}
+
+// jobState derives the status from the Job alone, so that a retried Job cannot flip it.
+func jobState(status kbatch.JobStatus) string {
+	if status.Succeeded > 0 {
+		return ExecutionStatusSucceeded
+	}
+	for _, condition := range status.Conditions {
+		if condition.Type == kbatch.JobFailed && condition.Status == corev1.ConditionTrue {
+			return ExecutionStatusFailed
+		}
+	}
+	// A failed pod without the Failed condition waits for a retry.
+	if status.Active > 0 || status.Failed > 0 {
+		return ExecutionStatusRunning
+	}
+	return ""
+}
+
+func (cp *connPackage) recordTransition(name, previous, state, group string) {
+	eventType, reason, verb := corev1.EventTypeNormal, "Running", "running"
+	switch state {
+	case ExecutionStatusSucceeded:
+		reason, verb = "Completed", "completed"
+		RecordJobSucceeded(cp.mj.Namespace, cp.mj.Name, group)
+	case ExecutionStatusFailed:
+		eventType, reason, verb = corev1.EventTypeWarning, "Failed", "failed"
+		RecordJobFailed(cp.mj.Namespace, cp.mj.Name, group)
+	}
+	cp.r.Recorder.Eventf(cp.mj, nil, eventType, reason, eventAction, "Job %s %s [prev: %s]", name, verb, previous)
 }
 
 func (cp *connPackage) runPendingJobs() {
@@ -303,12 +333,7 @@ func (cp *connPackage) executeJob(j *jobsmanagerv1beta1.ManagedJobDefinition, g 
 		},
 	}
 
-	ownerRef, err := cp.getOwnerReference()
-	if err != nil {
-		return err
-	}
-
-	k8sJob.SetOwnerReferences([]metav1.OwnerReference{ownerRef})
+	k8sJob.SetOwnerReferences([]metav1.OwnerReference{cp.ownerReference()})
 
 	err = cp.r.Create(cp.ctx, &k8sJob)
 	if err != nil || pandati.IsZero(k8sJob) {

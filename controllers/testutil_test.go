@@ -470,6 +470,11 @@ func NewTestDependency(name, status string) *jobsmanagerv1beta1.ManagedJobDepend
 	}
 }
 
+// failedJobStatus is a Job that exhausted its retries.
+func failedJobStatus() kbatch.JobStatus {
+	return kbatch.JobStatus{Failed: 1, Conditions: []kbatch.JobCondition{{Type: kbatch.JobFailed, Status: corev1.ConditionTrue}}}
+}
+
 // NewTestK8sJob creates a Kubernetes Job for testing
 func NewTestK8sJob(name, namespace, workflowName, groupName string, status kbatch.JobStatus) *kbatch.Job {
 	return &kbatch.Job{

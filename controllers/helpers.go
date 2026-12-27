@@ -50,20 +50,14 @@ func (cp *connPackage) buildDependencyMaps() {
 	}
 }
 
-func (cp *connPackage) getOwnerReference() (metav1.OwnerReference, error) {
-	mj := &jobsmanagerv1beta1.ManagedJob{}
-	err := cp.r.Get(cp.ctx, cp.req.NamespacedName, mj)
-	if err != nil {
-		return metav1.OwnerReference{}, err
-	}
-	t := true
+func (cp *connPackage) ownerReference() metav1.OwnerReference {
 	return metav1.OwnerReference{
 		APIVersion: jobsmanagerv1beta1.GroupVersion.String(),
 		Kind:       "ManagedJob",
-		Name:       mj.Name,
-		UID:        mj.UID,
-		Controller: &t,
-	}, nil
+		Name:       cp.mj.Name,
+		UID:        cp.mj.UID,
+		Controller: new(true),
+	}
 }
 
 func (cp *connPackage) updateCRDStatusDirectly() error {

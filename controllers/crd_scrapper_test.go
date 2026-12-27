@@ -108,7 +108,7 @@ func (s *ScrapperTestSuite) TestCheckRunningJobsStatus_JobFailed() {
 	mj.Spec.Groups[0].Jobs[0].Status = ExecutionStatusRunning
 	s.client.AddManagedJob(mj)
 
-	k8sJob := NewTestK8sJob("workflow-group1-job1", "default", "workflow", "group1", kbatch.JobStatus{Failed: 1})
+	k8sJob := NewTestK8sJob("workflow-group1-job1", "default", "workflow", "group1", failedJobStatus())
 	s.client.AddJob(k8sJob)
 
 	cp := s.newConnPackage(mj)
@@ -346,7 +346,7 @@ func TestScrapper_JobStatusTransitions(t *testing.T) {
 	}{
 		{"good_pending_to_running", ScenarioGood, ExecutionStatusPending, kbatch.JobStatus{Active: 1}, ExecutionStatusRunning},
 		{"good_running_to_succeeded", ScenarioGood, ExecutionStatusRunning, kbatch.JobStatus{Succeeded: 1}, ExecutionStatusSucceeded},
-		{"notgood_running_to_failed", ScenarioNotGood, ExecutionStatusRunning, kbatch.JobStatus{Failed: 1}, ExecutionStatusFailed},
+		{"notgood_running_to_failed", ScenarioNotGood, ExecutionStatusRunning, failedJobStatus(), ExecutionStatusFailed},
 		{"edge_already_succeeded", ScenarioGood, ExecutionStatusSucceeded, kbatch.JobStatus{Succeeded: 1}, ExecutionStatusSucceeded},
 	}
 

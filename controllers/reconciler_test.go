@@ -187,9 +187,7 @@ func (s *ReconcilerTestSuite) TestReconcile_NotGood_FailedJob_UpdatesStatusToFai
 	s.client.AddManagedJob(mj)
 
 	// Add a failed K8s job
-	k8sJob := NewTestK8sJob("test-workflow-group1-job1", "default", "test-workflow", "group1", kbatch.JobStatus{
-		Failed: 1,
-	})
+	k8sJob := NewTestK8sJob("test-workflow-group1-job1", "default", "test-workflow", "group1", failedJobStatus())
 	s.client.AddJob(k8sJob)
 
 	req := reconcile.Request{
@@ -404,7 +402,7 @@ func TestReconcile_WorkflowScenarios(t *testing.T) {
 			},
 			setupJobs: func() []*kbatch.Job {
 				return []*kbatch.Job{
-					NewTestK8sJob("workflow-init-setup", "default", "workflow", "init", kbatch.JobStatus{Failed: 1}),
+					NewTestK8sJob("workflow-init-setup", "default", "workflow", "init", failedJobStatus()),
 				}
 			},
 			expectError:   false,
@@ -425,7 +423,7 @@ func TestReconcile_WorkflowScenarios(t *testing.T) {
 			},
 			setupJobs: func() []*kbatch.Job {
 				return []*kbatch.Job{
-					NewTestK8sJob("workflow-init-setup", "default", "workflow", "init", kbatch.JobStatus{Failed: 1}),
+					NewTestK8sJob("workflow-init-setup", "default", "workflow", "init", failedJobStatus()),
 				}
 			},
 			expectError:   false,

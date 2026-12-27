@@ -179,3 +179,32 @@ func TestExpansionBoundCountsInheritedParameters(t *testing.T) {
 		})
 	}
 }
+
+func TestJobStatusIsStable(t *testing.T) {
+	failed := []kbatch.JobCondition{{Type: kbatch.JobFailed, Status: corev1.ConditionTrue}}
+	tests := []struct {
+		name   string
+		status kbatch.JobStatus
+		want   string
+	}{
+		{name: "good retried then succeeded", want: ExecutionStatusSucceeded, status: kbatch.JobStatus{Failed: 1, Succeeded: 1}},
+		{name: "bad retries exhausted", want: ExecutionStatusFailed, status: kbatch.JobStatus{Failed: 2, Conditions: failed}},
+		{name: "edge waiting for retry", want: ExecutionStatusRunning, status: kbatch.JobStatus{Failed: 1}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := NewMockClient()
+			mj := oneJobWorkflow("wf")
+			mj.Spec.Groups[0].Status = ExecutionStatusRunning
+			mj.Spec.Groups[0].Jobs[0].Status = ExecutionStatusRunning
+			c.AddManagedJob(mj)
+			c.AddJob(NewTestK8sJob("wf-g1-j1", "default", "wf", "g1", tt.status))
+
+			for range 3 {
+				reconcileMock(t, c, mj)
+				assert.Equal(t, tt.want, stored(t, c, "wf").Spec.Groups[0].Jobs[0].Status)
+			}
+		})
+	}
+}
