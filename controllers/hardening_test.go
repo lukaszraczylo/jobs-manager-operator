@@ -13,7 +13,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	kbatch "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -140,4 +142,40 @@ func TestChartCRDMatchesGeneratedCRD(t *testing.T) {
 	chart := schema("../charts/jobs-manager-operator/templates/managedjob-crd.yaml")
 	assert.True(t, reflect.DeepEqual(generated, chart), "chart CRD schema differs from config/crd/bases")
 	assert.False(t, strings.Contains(fmt.Sprint(chart), "jsonPath:.status "))
+}
+
+func TestExpansionBoundCountsInheritedParameters(t *testing.T) {
+	big := strings.Repeat("a", 64<<10)
+	huge := resource.MustParse("1")
+	tests := []struct {
+		name   string
+		level  string
+		params jobsmanagerv1beta1.ManagedJobParameters
+		want   bool
+	}{
+		{name: "bad spec annotations", level: "spec", params: jobsmanagerv1beta1.ManagedJobParameters{Annotations: map[string]string{"a": big}}, want: true},
+		{name: "bad group labels", level: "group", params: jobsmanagerv1beta1.ManagedJobParameters{Labels: map[string]string{"a": big}}, want: true},
+		{name: "bad spec service account", level: "spec", params: jobsmanagerv1beta1.ManagedJobParameters{ServiceAccount: big}, want: true},
+		{name: "bad spec resources", level: "spec", params: jobsmanagerv1beta1.ManagedJobParameters{Resources: &corev1.ResourceRequirements{Limits: corev1.ResourceList{corev1.ResourceName(big): huge}}}, want: true},
+		{name: "good small annotations", level: "spec", params: jobsmanagerv1beta1.ManagedJobParameters{Annotations: map[string]string{"a": "b"}}},
+		{name: "edge no parameters", level: "spec"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			jobs := make([]*jobsmanagerv1beta1.ManagedJobDefinition, 100)
+			for i := range jobs {
+				jobs[i] = NewTestJobDef(fmt.Sprintf("job-%03d", i), "busybox")
+				jobs[i].Parallel = true
+			}
+			mj := NewTestManagedJob("wf", "default", []*jobsmanagerv1beta1.ManagedJobGroup{NewTestGroup("g1", jobs)})
+			if tt.level == "group" {
+				mj.Spec.Groups[0].Params = tt.params
+			} else {
+				mj.Spec.Params = tt.params
+			}
+
+			assert.Equal(t, tt.want, expansionTooLarge(mj))
+		})
+	}
 }
