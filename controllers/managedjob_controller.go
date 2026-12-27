@@ -19,6 +19,9 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"k8s.io/apimachinery/pkg/selection"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
+	"slices"
 	"time"
 
 	"github.com/lukaszraczylo/pandati"
@@ -48,6 +51,8 @@ const (
 
 // ManagedJobReconciler reconciles a ManagedJob object
 type ManagedJobReconciler struct {
+	// APIReader reads objects that the cache does not hold. Client is the fallback.
+	APIReader client.Reader
 	client.Client
 	Scheme   *runtime.Scheme
 	Recorder recorder.EventRecorder
@@ -83,7 +88,8 @@ func (r *ManagedJobReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// must be rewritten before any other write, or the API server rejects the object.
 	if managedJob.Status.ObservedGeneration == 0 {
 		phase := managedJob.Status.Phase
-		if phase == "" {
+		// The status enum rejects any other legacy value.
+		if !slices.Contains(statusPhases, phase) {
 			phase = ExecutionStatusPending
 		}
 		if err := cp.writeStatus(phase); err != nil {
@@ -122,7 +128,7 @@ func (r *ManagedJobReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	_, theSame, _ := pandati.CompareStructsReplaced(originalMainJobDefinition, cp.mj)
 	if !theSame {
 		if err := cp.updateCRDStatusDirectly(); err != nil {
-			logger.Error(err, "Failed to update CRD status after dependency tree generation")
+			return ctrl.Result{}, fmt.Errorf("persist dependencies: %w", err)
 		}
 		return ctrl.Result{}, nil
 	}
@@ -206,6 +212,21 @@ func (r *ManagedJobReconciler) deleteChildJobs(ctx context.Context, cp *connPack
 	}
 
 	return nil
+}
+
+// statusPhases are the values that the status enum accepts.
+var statusPhases = []string{
+	ExecutionStatusPending, ExecutionStatusRunning, ExecutionStatusSucceeded,
+	ExecutionStatusFailed, ExecutionStatusAborted,
+}
+
+// CacheOptions limits the Job informer to the Jobs of workflows.
+func CacheOptions() cache.Options {
+	// Exists needs no values, so the requirement cannot fail.
+	workflowJobs, _ := labels.NewRequirement(LabelWorkflowName, selection.Exists, nil)
+	return cache.Options{ByObject: map[client.Object]cache.ByObject{
+		&kbatch.Job{}: {Label: labels.NewSelector().Add(*workflowJobs)},
+	}}
 }
 
 // SetupWithManager sets up the controller with the Manager.

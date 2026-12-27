@@ -64,13 +64,9 @@ func (cp *connPackage) updateCRDStatusDirectly() error {
 	cp.mtx.Lock()
 	defer cp.mtx.Unlock()
 
+	// Update decodes the server response into cp.mj. A cached Get could return an older object.
 	if err := cp.r.Update(cp.ctx, cp.mj); err != nil {
 		cp.logger.Error(err, "Unable to update ManagedJob status directly")
-		return err
-	}
-
-	if err := cp.r.Get(cp.ctx, cp.req.NamespacedName, cp.mj); err != nil {
-		cp.logger.Error(err, "Unable to get updated ManagedJob")
 		return err
 	}
 

@@ -3,7 +3,6 @@ package controllers
 import (
 	"strings"
 
-	"github.com/lukaszraczylo/pandati"
 	jobsmanagerv1beta1 "raczylo.com/jobs-manager-operator/api/v1beta1"
 )
 
@@ -111,8 +110,6 @@ func (cp *connPackage) checkIfPresentInDependencies(currentDependencies []*jobsm
 
 func (cp *connPackage) generateDependencyTree() {
 	// First pass - initialize the tree and get all the gathered jobs
-	originalMainJobDefinition := cp.mj.DeepCopy()
-
 	mainTree := New(cp.mj.Name)
 	for _, group := range cp.mj.Spec.Groups {
 		groupTree := mainTree.Add(group.Name)
@@ -148,13 +145,6 @@ func (cp *connPackage) generateDependencyTree() {
 					group.Dependencies = append(group.Dependencies, &jobsmanagerv1beta1.ManagedJobDependencies{Name: groupTreePrevious.Text(), Status: ExecutionStatusPending})
 				}
 			}
-		}
-	}
-
-	_, theSame, _ := pandati.CompareStructsReplaced(originalMainJobDefinition, cp.mj)
-	if !theSame {
-		if err := cp.updateCRDStatusDirectly(); err != nil {
-			cp.logger.Error(err, "Failed to update CRD status in dependency tree")
 		}
 	}
 }

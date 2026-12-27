@@ -194,6 +194,7 @@ func (cp *connPackage) runPendingJobs() {
 					if groupDep.Status == ExecutionStatusFailed {
 						group.Status = ExecutionStatusAborted
 						cp.updateDependentGroups(group.Name, ExecutionStatusFailed)
+						break // once is enough, and each call visits every dependency
 					}
 				}
 				if groupsCompleted == len(group.Dependencies) {
@@ -221,6 +222,7 @@ func (cp *connPackage) runPendingJobs() {
 								if jobDep.Status == ExecutionStatusFailed {
 									job.Status = ExecutionStatusAborted
 									cp.failDependents(group, job)
+									break
 								}
 							}
 							if jobsCompleted == len(job.Dependencies) {
@@ -262,7 +264,11 @@ func (cp *connPackage) runPendingJobs() {
 // isForeignJob reports whether another owner holds the job name.
 func (cp *connPackage) isForeignJob(name string) bool {
 	var existing kbatch.Job
-	if err := cp.r.Get(cp.ctx, client.ObjectKey{Namespace: cp.mj.Namespace, Name: name}, &existing); err != nil {
+	var reader client.Reader = cp.r.Client
+	if cp.r.APIReader != nil {
+		reader = cp.r.APIReader
+	}
+	if err := reader.Get(cp.ctx, client.ObjectKey{Namespace: cp.mj.Namespace, Name: name}, &existing); err != nil {
 		return false
 	}
 	return !metav1.IsControlledBy(&existing, cp.mj)
@@ -327,18 +333,15 @@ func (cp *connPackage) executeJob(j *jobsmanagerv1beta1.ManagedJobDefinition, g 
 		return &retries32
 	}
 
-	// compile labels
-	labels := map[string]string{
+	// The operator labels win: the cache and the status read select Jobs by them.
+	labels := map[string]string{}
+	maps.Copy(labels, j.CompiledParams.Labels)
+	maps.Copy(labels, map[string]string{
 		LabelWorkflowName: cp.mj.Name,
 		LabelGroupName:    g.Name,
 		LabelJobName:      generatedJobName,
 		LabelJobID:        j.Name,
-	}
-
-	// merge labels with j.Parameters.Labels
-	for k, v := range j.CompiledParams.Labels {
-		labels[k] = v
-	}
+	})
 
 	annotations := map[string]string{}
 
