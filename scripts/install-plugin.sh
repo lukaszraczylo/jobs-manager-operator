@@ -74,14 +74,15 @@ detect_platform() {
 get_latest_version() {
     local response version curl_opts
 
-    # Use GitHub token if available (higher rate limit)
     curl_opts=(-sS)
-    if [[ -n "${GITHUB_TOKEN:-}" ]]; then
-        curl_opts+=(-H "Authorization: token ${GITHUB_TOKEN}")
-    fi
+    local url="https://api.github.com/repos/${GITHUB_REPO}/releases/latest"
 
-    # Fetch with error handling
-    response=$(curl "${curl_opts[@]}" "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" 2>&1)
+    # The token goes through stdin so that it never shows in the process list
+    if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+        response=$(printf 'Authorization: token %s\n' "$GITHUB_TOKEN" | curl "${curl_opts[@]}" -H @- "$url" 2>&1)
+    else
+        response=$(curl "${curl_opts[@]}" "$url" 2>&1)
+    fi
 
     # Check for rate limiting
     if echo "$response" | grep -q "API rate limit exceeded"; then
