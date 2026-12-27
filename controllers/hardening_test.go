@@ -211,27 +211,27 @@ func TestJobStatusIsStable(t *testing.T) {
 
 // A zero-valued params block inherits, so it must not hide the parent's size.
 func TestExpansionBoundWithEmptyJobParameters(t *testing.T) {
-	big := map[string]string{"a": strings.Repeat("a", 64<<10)}
-	empty := map[string]jobsmanagerv1beta1.ManagedJobParameters{
-		"annotations": {Annotations: map[string]string{}},
-		"labels":      {Labels: map[string]string{}},
-		"resources":   {Resources: &corev1.ResourceRequirements{}},
+	big := strings.Repeat("a", 64<<10)
+	type params = jobsmanagerv1beta1.ManagedJobParameters
+	tests := map[string]struct{ parent, job params }{
+		"annotations": {parent: params{Annotations: map[string]string{"a": big}}, job: params{Annotations: map[string]string{}}},
+		"labels":      {parent: params{Labels: map[string]string{"a": big}}, job: params{Labels: map[string]string{}}},
+		"resources": {
+			parent: params{Resources: &corev1.ResourceRequirements{Limits: corev1.ResourceList{corev1.ResourceName(big): resource.MustParse("1")}}},
+			job:    params{Resources: &corev1.ResourceRequirements{}},
+		},
 	}
 
-	for name, params := range empty {
+	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			jobs := make([]*jobsmanagerv1beta1.ManagedJobDefinition, 100)
 			for i := range jobs {
 				jobs[i] = NewTestJobDef(fmt.Sprintf("job-%03d", i), "busybox")
 				jobs[i].Parallel = true
-				jobs[i].Params = params
+				jobs[i].Params = tt.job
 			}
 			mj := NewTestManagedJob("wf", "default", []*jobsmanagerv1beta1.ManagedJobGroup{NewTestGroup("g1", jobs)})
-			mj.Spec.Params = jobsmanagerv1beta1.ManagedJobParameters{
-				Annotations: big,
-				Labels:      big,
-				Resources:   &corev1.ResourceRequirements{Limits: corev1.ResourceList{corev1.ResourceName(big["a"]): resource.MustParse("1")}},
-			}
+			mj.Spec.Params = tt.parent
 
 			assert.True(t, expansionTooLarge(mj))
 		})
