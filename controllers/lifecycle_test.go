@@ -3,15 +3,18 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	kbatch "k8s.io/api/batch/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	jobsmanagerv1beta1 "raczylo.com/jobs-manager-operator/api/v1beta1"
@@ -167,4 +170,69 @@ func TestLostJobsNeedOneRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ExecutionStatusFailed, stored(t, c, "wf").Status.Phase)
 	assert.Equal(t, 1, api.GetCalls+api.ListCalls)
+}
+
+// pagedReader serves one Job of metadata per page.
+type pagedReader struct {
+	client.Reader
+	jobs  []metav1.PartialObjectMetadata
+	pages int
+}
+
+func (p *pagedReader) List(_ context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	options := (&client.ListOptions{}).ApplyOptions(opts)
+	metadata, ok := list.(*metav1.PartialObjectMetadataList)
+	if !ok || options.Limit == 0 {
+		return fmt.Errorf("want a paged metadata list, got %T with limit %d", list, options.Limit)
+	}
+	page, _ := strconv.Atoi(options.Continue)
+	metadata.Items = []metav1.PartialObjectMetadata{p.jobs[page]}
+	metadata.Continue = ""
+	if page+1 < len(p.jobs) {
+		metadata.Continue = strconv.Itoa(page + 1)
+	}
+	p.pages++
+	return nil
+}
+
+func TestLostJobsReadMetadataInPages(t *testing.T) {
+	mj := oneJobWorkflow("wf")
+	mj.Status.Phase = ExecutionStatusRunning
+	mj.Spec.Groups[0].Status = ExecutionStatusRunning
+	mj.Spec.Groups[0].Jobs[0].Status = ExecutionStatusRunning
+	c := NewMockClient()
+	c.AddManagedJob(mj)
+	other := NewTestK8sJob("other", "default", "other", "g1", kbatch.JobStatus{})
+	owned := NewTestK8sJob("wf-g1-j1", "default", "wf", "g1", kbatch.JobStatus{})
+	api := &pagedReader{jobs: []metav1.PartialObjectMetadata{{ObjectMeta: other.ObjectMeta}, {ObjectMeta: owned.ObjectMeta}}}
+	r := &ManagedJobReconciler{Client: c, APIReader: api, Recorder: NewFakeRecorder()}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "default", Name: "wf"}})
+
+	require.NoError(t, err)
+	assert.Equal(t, ExecutionStatusRunning, stored(t, c, "wf").Status.Phase)
+	assert.Equal(t, 2, api.pages)
+}
+
+func TestDeletedJobFailsTheWorkflowOnTheAPIServer(t *testing.T) {
+	s := startAPIServer(t)
+	ctx := context.Background()
+	key := s.create(t, "lost")
+	s.reconcile(t, key, 4)
+	var job kbatch.Job
+	require.NoError(t, s.client.Get(ctx, types.NamespacedName{Name: "lost-g1-j1", Namespace: "default"}, &job))
+
+	// Without its labels the Job leaves the cached list, but it is not lost.
+	job.Labels = nil
+	require.NoError(t, s.client.Update(ctx, &job))
+	s.reconcile(t, key, 1)
+	mj := &jobsmanagerv1beta1.ManagedJob{}
+	require.NoError(t, s.client.Get(ctx, key, mj))
+	require.Equal(t, ExecutionStatusRunning, mj.Status.Phase)
+
+	require.NoError(t, s.client.Delete(ctx, &job, client.PropagationPolicy(metav1.DeletePropagationBackground)))
+	s.reconcile(t, key, 2)
+
+	require.NoError(t, s.client.Get(ctx, key, mj))
+	assert.Equal(t, ExecutionStatusFailed, mj.Status.Phase)
 }

@@ -13,6 +13,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+// jobPageSize bounds one page: annotations can make each Job's metadata 256 KiB.
+const jobPageSize = 100
+
 func (cp *connPackage) compileParameters(params ...jobsmanagerv1beta1.ManagedJobParameters) jobsmanagerv1beta1.ManagedJobParameters {
 	cparams := jobsmanagerv1beta1.ManagedJobParameters{}
 	for _, params := range params {
@@ -165,18 +168,25 @@ func (cp *connPackage) failLostJobs(cached map[string]bool) {
 }
 
 // uncachedJobNames lists the Jobs that this workflow owns, also those without its labels.
+// Metadata in pages bounds the memory that a large namespace costs.
 func (cp *connPackage) uncachedJobNames() (map[string]bool, error) {
-	var jobs kbatch.JobList
-	if err := cp.uncachedReader().List(cp.ctx, &jobs, client.InNamespace(cp.mj.Namespace)); err != nil {
-		return nil, err
-	}
+	var jobs metav1.PartialObjectMetadataList
+	jobs.SetGroupVersionKind(kbatch.SchemeGroupVersion.WithKind("JobList"))
 	names := map[string]bool{}
-	for i := range jobs.Items {
-		if metav1.IsControlledBy(&jobs.Items[i], cp.mj) {
-			names[jobs.Items[i].Name] = true
+	for {
+		page := []client.ListOption{client.InNamespace(cp.mj.Namespace), client.Limit(jobPageSize), client.Continue(jobs.Continue)}
+		if err := cp.uncachedReader().List(cp.ctx, &jobs, page...); err != nil {
+			return nil, err
+		}
+		for i := range jobs.Items {
+			if metav1.IsControlledBy(&jobs.Items[i], cp.mj) {
+				names[jobs.Items[i].Name] = true
+			}
+		}
+		if jobs.Continue == "" {
+			return names, nil
 		}
 	}
-	return names, nil
 }
 
 // jobState derives the status from the Job alone, so that a retried Job cannot flip it.

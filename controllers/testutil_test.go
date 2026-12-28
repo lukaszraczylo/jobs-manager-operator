@@ -159,6 +159,13 @@ func (m *MockClient) List(ctx context.Context, list client.ObjectList, opts ...c
 		}
 		v.Items = items
 		return nil
+	case *metav1.PartialObjectMetadataList:
+		for _, job := range m.jobs {
+			if job.Namespace == listOpts.Namespace {
+				v.Items = append(v.Items, metav1.PartialObjectMetadata{ObjectMeta: *job.ObjectMeta.DeepCopy()})
+			}
+		}
+		return nil
 	case *jobsmanagerv1beta1.ManagedJobList:
 		items := []jobsmanagerv1beta1.ManagedJob{}
 		for _, mj := range m.managedJobs {
