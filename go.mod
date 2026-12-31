@@ -37,9 +37,9 @@ require (
 	github.com/fxamacker/cbor/v2 v2.10.0 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-logr/zapr v1.3.0 // indirect
-	github.com/go-openapi/go-yaml v0.0.8 // indirect
+	github.com/go-openapi/go-yaml v0.1.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.5 // indirect
-	github.com/go-openapi/jsonreference v1.0.4 // indirect
+	github.com/go-openapi/jsonreference v1.0.5 // indirect
 	github.com/go-openapi/swag/jsonutils v0.31.0 // indirect
 	github.com/go-openapi/swag/pools v0.31.0 // indirect
 	github.com/go-openapi/swag/typeutils v0.31.0 // indirect
@@ -64,7 +64,7 @@ require (
 	github.com/tidwall/gjson v1.22.2 // indirect
 	github.com/tidwall/match v1.2.3 // indirect
 	github.com/tidwall/pretty v1.4.0 // indirect
-	github.com/tidwall/sjson v1.2.12 // indirect
+	github.com/tidwall/sjson v1.2.13 // indirect
 	github.com/wI2L/jsondiff v0.7.2 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
