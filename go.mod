@@ -64,7 +64,7 @@ require (
 	github.com/tidwall/gjson v1.22.3 // indirect
 	github.com/tidwall/match v1.2.3 // indirect
 	github.com/tidwall/pretty v1.4.0 // indirect
-	github.com/tidwall/sjson v1.2.13 // indirect
+	github.com/tidwall/sjson v1.2.14 // indirect
 	github.com/wI2L/jsondiff v0.7.2 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
